@@ -48,8 +48,9 @@ GAMEVH_USER=... GAMEVH_PASS=... ./run_fleet.sh
    từ log chủ), gửi `SET_CLIENT_MODE` ngồi vào ghế rồi **không đi nước nào** -> hết giờ,
    thua -> chủ +~14.400.
 3. Guest < `--stop-below` (5.000) -> xoá profile + session, bridge nick mới (2000 xu).
-4. Chờ đối thủ > `--no-opp` (120s): số dư < 5.000 -> đổi nick; 5.000-14.999 ->
-   giữ nick chờ tiếp; >= 15.000 -> chuyển xu luôn (không bao giờ xoá nick còn tiền).
+4. Chờ đối thủ > `--no-opp` (120s): >= 15.000 -> chuyển xu luôn; hết bot sau khi
+   đã chơi -> làm mới bàn giữ nguyên nick; bàn mới vẫn không có bot (2 lần) ->
+   đổi nick. Hết ván cố định của game thì refresh bàn để xem còn bot không.
 5. Nhiều guest cùng đủ tiền -> xếp hàng `flock /tmp/transfer.lock`, mỗi lúc 1 con
    vào bàn chủ; chờ quá 2h thì bỏ lượt, farm tiếp (không mất xu).
 6. Trước khi ngồi, guest đọc danh sách ghế và xác minh ghế chủ đúng tên

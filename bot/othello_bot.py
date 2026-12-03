@@ -310,6 +310,7 @@ class OthelloBot:
         self.idle = False
         self.recreate_after_game = False
         self.game_end_event = threading.Event()
+        self.games_played = 0
         self.session_over = False
         self.owner_name = None
         self.players = []
@@ -522,6 +523,7 @@ class OthelloBot:
                         gname = "THUA"
                     log(f"[gameover] bạn {gname} (grade={grade}) earn={earn}")
             result = r.string()
+            self.games_played += 1
             self.playing = False
             self.turn_event.set()
             if self.close_after_game:

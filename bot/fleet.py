@@ -41,6 +41,7 @@ def worker(i, a):
     session = slot / "session.json"
     runner = ROOT / "run_othello_game8.py"
     tag = f"g{i}"
+    refresh_fail = 0
     while True:
         if not session.exists():
             shutil.rmtree(profile, ignore_errors=True)
@@ -66,7 +67,20 @@ def worker(i, a):
                 log(tag, "transfer loi — farm tiep (khong doi nick)")
                 time.sleep(30)
                 continue
+        elif rc == 5:
+            log(tag, "het bot o ban nay — lam moi ban (giu nick)")
+            refresh_fail = 0
+            time.sleep(2)
+            continue
+        elif rc == 3:
+            refresh_fail += 1
+            if refresh_fail <= a.refresh_tries:
+                log(tag, f"ban moi khong co bot — lam moi lan {refresh_fail} (giu nick)")
+                time.sleep(2)
+                continue
+            log(tag, f"lam moi {a.refresh_tries} lan van khong co bot — doi nick")
         log(tag, "doi nick moi")
+        refresh_fail = 0
         shutil.rmtree(profile, ignore_errors=True)
         shutil.rmtree(login_prof, ignore_errors=True)
         try:
@@ -89,7 +103,9 @@ def main():
     ap.add_argument("--time", type=int, default=300, help="ms edax/nước")
     ap.add_argument("--ethreads", type=int, default=1)
     ap.add_argument("--no-opp", type=int, default=120,
-                    help="giây chờ đối thủ trước khi đổi nick")
+                    help="giây chờ đối thủ trước khi làm mới bàn")
+    ap.add_argument("--refresh-tries", type=int, default=2,
+                    help="số lần làm mới bàn trước khi đổi nick")
     ap.add_argument("--owner-name", default="Mai Đình Huy",
                     help="tên chủ bàn để xác minh trước khi ngồi ('' = tắt)")
     ap.add_argument("--stagger", type=int, default=3,

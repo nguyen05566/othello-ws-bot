@@ -358,11 +358,11 @@ def main():
                     if bal >= 15000:
                         log(f"[no-opp] kẹt >{a.no_opp}s nhưng có {bal} xu — chuyển xu luôn")
                         os._exit(0)
-                    if bal < 5000:
-                        log(f"[no-opp] chờ >{a.no_opp}s, xu {bal} < 5000 — đổi nick")
-                        os._exit(2)
-                    t0 = time.time()
-                    log(f"[no-opp] chờ >{a.no_opp}s nhưng giữ {bal} xu — chờ tiếp")
+                    if bot.games_played > 0:
+                        log(f"[no-opp] hết bot sau {bot.games_played} ván (giữ {bal} xu) — làm mới bàn")
+                        os._exit(5)
+                    log(f"[no-opp] bàn không có bot >{a.no_opp}s (giữ {bal} xu) — thử bàn mới")
+                    os._exit(3)
         threading.Thread(target=_noopp, daemon=True).start()
 
     if a.target:
