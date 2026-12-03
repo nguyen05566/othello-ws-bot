@@ -58,6 +58,7 @@ def worker(i, a):
                        PY, str(runner),
                        "--profile", str(profile), "--session", str(session),
                        "--join-log", str(a.owner_log), "--idle",
+                       "--owner-name", str(a.owner_name),
                        "--stop-below", str(a.stop_below),
                        "--time", str(a.time), "--ethreads", str(a.ethreads)], ROOT)
             log(tag, f"transfer exit={rc2}")
@@ -89,6 +90,8 @@ def main():
     ap.add_argument("--ethreads", type=int, default=1)
     ap.add_argument("--no-opp", type=int, default=120,
                     help="giây chờ đối thủ trước khi đổi nick")
+    ap.add_argument("--owner-name", default="Mai Đình Huy",
+                    help="tên chủ bàn để xác minh trước khi ngồi ('' = tắt)")
     ap.add_argument("--stagger", type=int, default=3,
                     help="giãn cách khởi động các slot (giây)")
     a = ap.parse_args()

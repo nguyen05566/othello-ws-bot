@@ -311,6 +311,8 @@ class OthelloBot:
         self.recreate_after_game = False
         self.game_end_event = threading.Event()
         self.session_over = False
+        self.owner_name = None
+        self.players = []
         if not edax_path or not os.path.exists(edax_path):
             raise RuntimeError(f"không tìm thấy binary Edax: {edax_path!r} — dùng --edax")
         self.engine = EdaxEngine(edax_path, move_time_ms=max(100, time_ms),
@@ -657,6 +659,7 @@ class OthelloBot:
             k = r.ascii()
             args[k] = r.string()
 
+        self.players = players
         self.my_slot = my_slot
         self.my_color = WHITE if my_slot == 0 else BLACK
         self.playing = playing
@@ -755,6 +758,8 @@ class OthelloBot:
     # ----- chạy 1 phiên -----
     def run_once(self):
         self.session_over = False
+        self.owner_name = None
+        self.players = []
         self.http_login()
         self.ws_connect()
         self.pending = {}
@@ -776,6 +781,18 @@ class OthelloBot:
         self.enter_zone()
         if self.join_id:
             self.join_table()
+            if self.owner_name:
+                import unicodedata
+
+                def _norm(x):
+                    return unicodedata.normalize("NFC", (x or "").strip())
+                self.fetch_table()
+                owner = next((p for p in self.players if p[4]), None)
+                if not owner or _norm(owner[2]) != _norm(self.owner_name):
+                    got = owner[2] if owner else "?"
+                    raise RuntimeError(
+                        f"bàn {self.join_id} KHÔNG phải chủ '{self.owner_name}' "
+                        f"(thực tế: {got!r}) — không ngồi")
         else:
             try:
                 self.create_table()

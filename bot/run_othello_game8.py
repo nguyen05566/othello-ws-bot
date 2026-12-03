@@ -288,6 +288,8 @@ def main():
     ap.add_argument("--ethreads", type=int, default=4, help="thread edax (fleet: 1)")
     ap.add_argument("--no-opp", type=int, default=0,
                     help="giây chờ đối thủ tối đa trước khi đổi nick (0 = tắt)")
+    ap.add_argument("--owner-name", default="",
+                    help="tên chủ bàn phải khớp trước khi ngồi (vd 'Mai Đình Huy')")
     a = ap.parse_args()
 
     global PROFILE, SESSION_FILE
@@ -303,6 +305,8 @@ def main():
                      time_ms=a.time, edax_path=a.edax, session_file=str(SESSION_FILE),
                      join_id=a.join, throw=a.throw, threads=a.ethreads)
     bot.idle = a.idle
+    if a.owner_name:
+        bot.owner_name = a.owner_name
 
     def _sig(_s, _f):
         bot.stop_flag = True
@@ -350,8 +354,15 @@ def main():
                     t0 = time.time()
                 was_playing = playing
                 if not playing and bot.my_slot >= 0 and time.time() - t0 > a.no_opp:
-                    log(f"[no-opp] chờ đối thủ >{a.no_opp}s — đổi nick")
-                    os._exit(2)
+                    bal = bot.balance or 0
+                    if bal >= 15000:
+                        log(f"[no-opp] kẹt >{a.no_opp}s nhưng có {bal} xu — chuyển xu luôn")
+                        os._exit(0)
+                    if bal < 5000:
+                        log(f"[no-opp] chờ >{a.no_opp}s, xu {bal} < 5000 — đổi nick")
+                        os._exit(2)
+                    t0 = time.time()
+                    log(f"[no-opp] chờ >{a.no_opp}s nhưng giữ {bal} xu — chờ tiếp")
         threading.Thread(target=_noopp, daemon=True).start()
 
     if a.target:
