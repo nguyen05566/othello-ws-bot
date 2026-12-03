@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+bot/fleet_data/
+bot/gamevh_session*.json
+bot/*_login/
+.DS_Store

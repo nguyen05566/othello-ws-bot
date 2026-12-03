@@ -1,0 +1,45 @@
+name: othello-fleet
+on:
+  workflow_dispatch:
+    inputs:
+      slots:
+        description: "Số guest"
+        default: "15"
+      hours:
+        description: "Số giờ chạy"
+        default: "5"
+concurrency: fleet
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: bot/fleet_data
+          key: fleet-${{ github.run_id }}
+          restore-keys: fleet-
+      - name: run
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS }}
+          SLOTS: ${{ github.event.inputs.slots }}
+          FLEET_BASE: ${{ github.workspace }}/bot/fleet_data
+        run: |
+          set -e
+          hours=${{ github.event.inputs.hours }}
+          nohup python3 bot/othello_bot.py --bet 8 --recreate > /tmp/othello.log 2>&1 &
+          sleep 10
+          timeout $((hours*3600)) python3 -u bot/fleet.py --slots "$SLOTS" --owner-log /tmp/othello.log || true
+          echo "--- owner log tail ---"; tail -20 /tmp/othello.log || true
+      - name: save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: bot/fleet_data
+          key: fleet-${{ github.run_id }}

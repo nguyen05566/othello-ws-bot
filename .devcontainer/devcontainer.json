@@ -1,0 +1,8 @@
+{
+  "name": "othello-ws-bot",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "postCreateCommand": "pip install -r requirements.txt && python -m playwright install --with-deps chromium && (sudo apt-get update && sudo apt-get install -y tmux || true)",
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python"] }
+  }
+}
