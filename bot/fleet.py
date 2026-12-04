@@ -33,6 +33,33 @@ def run(cmd, cwd):
     return subprocess.run(cmd, cwd=str(cwd)).returncode
 
 
+def try_caro_transfer(tag, a, profile, session):
+    """Cuu slot het bot: caro 400 -> target roi transfer vao ban chu.
+    0 = transfer xong (doi nick), 1 = khong cuu duoc, 2 = transfer loi (farm tiep)."""
+    if not session.exists():
+        return 1
+    target = a.caro_target or a.stop_below
+    log(tag, f"thu caro bet-id={a.caro_bet} -> {target} cuu slot ...")
+    rc = run([PY, "-u", str(ROOT / "caro_farm.py"), "--session", str(session),
+              "--bet-id", str(a.caro_bet), "--target", str(target),
+              "--no-opp", str(a.caro_no_opp), "--runtime", str(a.caro_runtime),
+              "--stop-below", "400"], ROOT)
+    log(tag, f"caro exit={rc}")
+    if rc != 0:
+        return 1
+    log(tag, "transfer (sau caro, cho lock) ...")
+    rc2 = run(["flock", "-w", "7200", "/tmp/transfer.lock",
+               PY, str(ROOT / "run_othello_game8.py"),
+               "--profile", str(profile), "--session", str(session),
+               "--join-log", str(a.owner_log), "--idle",
+               "--owner-name", str(a.owner_name),
+               "--transfer-min", str(a.stop_below),
+               "--stop-below", str(a.stop_below),
+               "--time", str(a.time), "--ethreads", str(a.ethreads)], ROOT)
+    log(tag, f"transfer exit={rc2}")
+    return 0 if rc2 == 0 else 2
+
+
 def worker(i, a):
     slot = a.base / f"g{i}"
     slot.mkdir(parents=True, exist_ok=True)
@@ -51,7 +78,8 @@ def worker(i, a):
                   "--profile", str(profile), "--session", str(session),
                   "--bet", str(a.bet), "--time", str(a.time),
                   "--ethreads", str(a.ethreads),
-                  "--target", str(a.target), "--no-opp", str(a.no_opp)], ROOT)
+                  "--target", str(a.target), "--no-opp", str(a.no_opp),
+                  "--transfer-min", str(a.stop_below)], ROOT)
         log(tag, f"farm exit={rc}")
         if rc == 0:
             log(tag, "transfer (cho lock) ...")
@@ -79,6 +107,11 @@ def worker(i, a):
                 time.sleep(2)
                 continue
             log(tag, f"lam moi {a.refresh_tries} lan van khong co bot — doi nick")
+        res = try_caro_transfer(tag, a, profile, session)
+        if res == 2:
+            log(tag, "transfer loi — farm tiep (giu nick)")
+            time.sleep(10)
+            continue
         log(tag, "doi nick moi")
         refresh_fail = 0
         shutil.rmtree(profile, ignore_errors=True)
@@ -110,6 +143,14 @@ def main():
                     help="tên chủ bàn để xác minh trước khi ngồi ('' = tắt)")
     ap.add_argument("--stagger", type=int, default=3,
                     help="giãn cách khởi động các slot (giây)")
+    ap.add_argument("--caro-bet", type=int, default=4,
+                    help="betAmtId caro (4 = 400 xu)")
+    ap.add_argument("--caro-target", type=int, default=0,
+                    help="target xu caro (0 = dùng stop-below)")
+    ap.add_argument("--caro-runtime", type=int, default=1500,
+                    help="giây tối đa mỗi lượt caro")
+    ap.add_argument("--caro-no-opp", type=int, default=180,
+                    help="giây chờ đối thủ caro")
     a = ap.parse_args()
     a.base = Path(os.path.abspath(os.path.expanduser(a.base)))
     a.base.mkdir(parents=True, exist_ok=True)

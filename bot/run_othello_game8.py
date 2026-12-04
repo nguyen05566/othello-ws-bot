@@ -281,6 +281,8 @@ def main():
                     help="dừng farm khi balance >= target")
     ap.add_argument("--stop-below", type=int, default=0,
                     help="dừng transfer khi balance < stop_below")
+    ap.add_argument("--transfer-min", type=int, default=6000,
+                    help="số dư tối thiểu để chuyển xu (bằng entrance bàn chủ)")
     ap.add_argument("--idle", action="store_true",
                     help="không đi nước nào (thua do hết giờ — để chủ thắng)")
     ap.add_argument("--profile", default=None, help="thư mục profile Chromium (nick riêng)")
@@ -355,7 +357,7 @@ def main():
                 was_playing = playing
                 if not playing and bot.my_slot >= 0 and time.time() - t0 > a.no_opp:
                     bal = bot.balance or 0
-                    if bal >= 15000:
+                    if bal >= a.transfer_min:
                         log(f"[no-opp] kẹt >{a.no_opp}s nhưng có {bal} xu — chuyển xu luôn")
                         os._exit(0)
                     if bot.games_played > 0:

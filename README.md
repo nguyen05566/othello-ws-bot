@@ -1,9 +1,12 @@
 # othello-ws-bot
 
 Bot Othello (gamevh.net qua bridge game8) tự động:
-- **Chủ bàn**: tài khoản chính tạo bàn 15k ngồi chờ, thắng các guest -> gom xu.
-- **Fleet guest**: N nick guest farm ở 300 xu (bot game vào) tới ~16k, rồi vào bàn chủ
-  đứng im (thua) để chuyển toàn bộ xu về chủ; hết xu tự tạo nick mới.
+- **Chủ bàn**: tài khoản chính tạo bàn 6.000 xu ngồi chờ, thắng các guest -> gom xu.
+- **Fleet guest**: N nick guest farm Othello ở 300 xu (bot game vào) tới khi hết bot;
+  đủ >= 6.000 xu thì vào bàn chủ đứng im (thua) để chuyển xu về chủ.
+- **Cứu slot bằng caro**: slot hết bot mà còn 400–5.999 xu thì chuyển sang caro 400 xu
+  (WS thuần + engine embryo, không cần trình duyệt) farm tiếp tới 6.000 rồi mới transfer;
+  hết xu mới đổi nick.
 
 > Repo PRIVATE vì chứa tài khoản game và logic farm/transfer.
 
@@ -13,7 +16,11 @@ Bot Othello (gamevh.net qua bridge game8) tự động:
 bot/
   othello_bot.py        # WS client + luật Othello + engine edax; chủ bàn và guest
   run_othello_game8.py  # guest: bridge game8 (Playwright) -> session -> bot
-  fleet.py              # giám sát N guest (farm -> transfer -> đổi nick)
+  fleet.py              # giám sát N guest (farm -> transfer -> cứu caro -> đổi nick)
+  caro_bot.py           # WS client caro 15x19 (protocol gamvh.user.js) + embryo
+  caro_farm.py          # chạy caro tới target rồi thoát (exit 0 = transfer)
+  embryo_carowe.py      # wrapper engine embryo caro6 (GTP)
+  embryo-engine/        # binary pbrain-embryo.x86_64 (không commit — copy/symlink)
   gamevh_ws.py          # frame protocol WS gamevh
   gamevh_access.py      # login web + DNS-over-HTTPS patch
   edax/                 # engine edax (lEdax + data/eval.dat)
@@ -28,7 +35,7 @@ Yêu cầu: Python 3.10+, tmux, Playwright Chromium.
 pip install -r requirements.txt
 python -m playwright install --with-deps chromium
 
-# chủ bàn (mặc định nguyen066, bet 15k) + 15 guest
+# chủ bàn (mặc định nguyen066, bet 6k) + 15 guest
 SLOTS=15 ./run_fleet.sh
 
 tmux attach -t othello   # log chủ (hoặc /tmp/othello.log)
@@ -44,13 +51,14 @@ GAMEVH_USER=... GAMEVH_PASS=... ./run_fleet.sh
 ## Cơ chế chuyển xu
 
 1. Guest farm ở 300 xu — bot của game tự vào bàn (mức cược cao hơn bot game không vào).
-2. Đạt `--target` (16.000) -> guest vào bàn 15k của chủ (`--join-log` đọc id bàn mới nhất
-   từ log chủ), gửi `SET_CLIENT_MODE` ngồi vào ghế rồi **không đi nước nào** -> hết giờ,
-   thua -> chủ +~14.400.
+2. Đủ `--transfer-min` (6.000, bằng entrance bàn chủ) -> guest vào bàn 6k của chủ
+   (`--join-log` đọc id bàn mới nhất từ log chủ), gửi `SET_CLIENT_MODE` ngồi vào ghế rồi
+   **không đi nước nào** -> hết giờ, thua -> chủ +5.760/lượt (guest 16k chuyển được 2 lượt).
 3. Guest < `--stop-below` (5.000) -> xoá profile + session, bridge nick mới (2000 xu).
-4. Chờ đối thủ > `--no-opp` (120s): >= 15.000 -> chuyển xu luôn; hết bot sau khi
+4. Chờ đối thủ > `--no-opp` (120s): >= 6.000 -> chuyển xu luôn; hết bot sau khi
    đã chơi -> làm mới bàn giữ nguyên nick; bàn mới vẫn không có bot (2 lần) ->
-   đổi nick. Hết ván cố định của game thì refresh bàn để xem còn bot không.
+   **cứu bằng caro 400** (nếu còn >= 400 xu) tới 6.000 rồi transfer; hết xu mới đổi nick.
+   Game bots ngừng vào sau số ván cố định (~45–50 ván/tài khoản) nên bàn mới không cứu được.
 5. Nhiều guest cùng đủ tiền -> xếp hàng `flock /tmp/transfer.lock`, mỗi lúc 1 con
    vào bàn chủ; chờ quá 2h thì bỏ lượt, farm tiếp (không mất xu).
 6. Trước khi ngồi, guest đọc danh sách ghế và xác minh ghế chủ đúng tên
@@ -83,5 +91,9 @@ Codespaces free tier có hạn giờ/tháng — phù hợp test hơn là chạy 
 
 - Session guest (`fleet_data/`) KHÔNG commit (xem `.gitignore`); nick mới tự sinh.
 - Mỗi profile Chromium = 1 nick guest riêng; bridge tuần tự qua `/tmp/bridge.lock`.
-- `--bet` là `betAmtId`: 0=30, 1=60, 2=150, 3=300, 4=600, 5=1500, 6=3000,
+- `--bet` là `betAmtId` Othello: 0=30, 1=60, 2=150, 3=300, 4=600, 5=1500, 6=3000,
   7=6000, 8=15000, 9=30000, 10=60000, 11=150000.
+- Caro (`caro_farm.py --bet-id`): 0=20, 1=40, 2=100, 3=200, 4=400, 5=1000, 6=2000.
+  Bàn caro 15x19; server tự đặt quân đầu ở tâm, ta đưa vào history với symbol thật
+  (0 = O, 1 = X) nên engine hiểu đúng lượt.
+- Engine caro: `embryo-engine/pbrain-embryo.x86_64` (42MB, không commit).
