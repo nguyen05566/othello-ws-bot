@@ -38,6 +38,7 @@ gamevh_ws.CMD.update({
     "SET_PLAYER_STATUS": 421, "SET_PLAYER_POINT": 422, "TABLE_IN_ROOM_CHANGED": 415,
     "SLOT_IN_TABLE_CHANGED": 416, "GET_TABLE_DATA_EX": 433, "SET_CLIENT_MODE": 314,
     "PLAYER_ENTERED": 406, "PLAYER_EXITED": 407, "PLAY": 502, "MOVE": 529,
+    "SURRENDER": 534, "RETREAT": 535,
     "BALANCE_CHANGED": 431, "OWNER_CHANGED": 432, "CLIENT_MODE_CHANGED": 345,
     "LIST_ZONE_ROOM": 412,
 })
@@ -308,6 +309,7 @@ class OthelloBot:
         self.my_slot = -1
         self.close_after_game = False
         self.idle = False
+        self.surrendered = False
         self.recreate_after_game = False
         self.game_end_event = threading.Event()
         self.games_played = 0
@@ -477,6 +479,7 @@ class OthelloBot:
                     pos += 1
             self.turn_color = SYMBOL.get(turn, WHITE)
             self.playing = True
+            self.surrendered = False
             self.started.set()
             self.turn_event.set()
             log(f"[match] START {hc}x{vc} turn={'w' if self.turn_color==WHITE else 'b'} "
@@ -733,6 +736,14 @@ class OthelloBot:
                 # ván chưa/không chạy: nếu bàn đủ 2 người mà server chưa start thì chờ
                 continue
             if self.idle:
+                if self.playing and not self.surrendered:
+                    self.surrendered = True
+                    time.sleep(0.6)
+                    try:
+                        self.ws.send(out_msg("SURRENDER"))
+                        log("[surrender] đã gửi lệnh đầu hàng")
+                    except Exception as e:
+                        log(f"[surrender] gửi lỗi: {e}")
                 continue
             if self.my_slot < 0:
                 continue
