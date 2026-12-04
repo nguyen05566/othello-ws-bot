@@ -80,7 +80,7 @@ def worker(i, a):
                   "--bet", str(a.bet), "--time", str(a.time),
                   "--ethreads", str(a.ethreads),
                   "--target", str(a.target), "--no-opp", str(a.no_opp),
-                  "--transfer-min", str(a.stop_below)], ROOT)
+                  "--transfer-min", str(a.caro_target)], ROOT)
         log(tag, f"farm exit={rc}")
         if rc == 0:
             log(tag, "transfer (cho lock) ...")
@@ -93,9 +93,7 @@ def worker(i, a):
                        "--time", str(a.time), "--ethreads", str(a.ethreads)], ROOT)
             log(tag, f"transfer exit={rc2}")
             if rc2 != 0:
-                log(tag, "transfer loi — farm tiep (khong doi nick)")
-                time.sleep(30)
-                continue
+                log(tag, "transfer loi — thu caro/transfer lai")
         elif rc == 5:
             log(tag, "het bot o ban nay — lam moi ban (giu nick)")
             refresh_fail = 0
