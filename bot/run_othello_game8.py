@@ -381,20 +381,24 @@ def main():
         errs = 0
         while True:
             try:
-                ids = re.findall(r"tạo bàn id=(\d+)",
-                                 open(a.join_log, errors="ignore").read())
+                pairs = re.findall(r"tạo bàn id=(\d+)(?: entrance=(\d+))?",
+                                   open(a.join_log, errors="ignore").read())
             except OSError:
-                ids = []
-            if not ids:
+                pairs = []
+            if not pairs:
                 time.sleep(2)
                 continue
-            bot.join_id = ids[-1]
+            bot.join_id = pairs[-1][0]
+            bot.entrance = int(pairs[-1][1] or 0)
             bot.stop_flag = False
             log(f"[transfer] vào bàn id={bot.join_id}")
             try:
                 bot.run_once()
                 errs = 0
             except Exception as e:
+                if "entrance" in str(e):
+                    log(f"[transfer] {e} — thoat, farm tiep")
+                    os._exit(1)
                 errs += 1
                 log(f"[err] {type(e).__name__}: {e} (lien tiep {errs})")
                 time.sleep(3)

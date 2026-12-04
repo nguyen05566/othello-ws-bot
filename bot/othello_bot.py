@@ -313,6 +313,7 @@ class OthelloBot:
         self.games_played = 0
         self.session_over = False
         self.owner_name = None
+        self.entrance = 0
         self.players = []
         if not edax_path or not os.path.exists(edax_path):
             raise RuntimeError(f"không tìm thấy binary Edax: {edax_path!r} — dùng --edax")
@@ -638,6 +639,8 @@ class OthelloBot:
             score = r.long()
             lvl = r.byte()
             owner = r.byte() == 1
+            if sid == my_slot:
+                self.balance = chip
             players.append((sid, pid, name, chip, owner))
         cur_turn_slot = r.byte()
         cur_timeout = r.short()
@@ -760,7 +763,6 @@ class OthelloBot:
     # ----- chạy 1 phiên -----
     def run_once(self):
         self.session_over = False
-        self.owner_name = None
         self.players = []
         self.http_login()
         self.ws_connect()
@@ -795,6 +797,11 @@ class OthelloBot:
                     raise RuntimeError(
                         f"bàn {self.join_id} KHÔNG phải chủ '{self.owner_name}' "
                         f"(thực tế: {got!r}) — không ngồi")
+            ent = getattr(self, "entrance", 0) or 0
+            if ent and self.balance is not None and self.balance < ent:
+                raise RuntimeError(
+                    f"balance {self.balance} < entrance {ent} — không ngồi "
+                    f"(tránh treo bàn chủ)")
         else:
             try:
                 self.create_table()
@@ -814,6 +821,11 @@ class OthelloBot:
                 break
             time.sleep(1.0)
             self.fetch_table()
+        ent = getattr(self, "entrance", 0) or 0
+        if ent and self.balance is not None and self.balance < ent:
+            raise RuntimeError(
+                f"balance {self.balance} < entrance {ent} — rời bàn "
+                f"(server không cho bắt đầu ván)")
         self.play_loop()
 
     def run(self):
