@@ -53,8 +53,9 @@ GAMEVH_USER=... GAMEVH_PASS=... ./run_fleet.sh
 
 1. Guest farm ở 300 xu — bot của game tự vào bàn (mức cược cao hơn bot game không vào).
 2. Đủ `--transfer-min` (6.000, bằng entrance bàn chủ) -> guest vào bàn 6k của chủ
-   (`--join-log` đọc id bàn mới nhất từ log chủ), gửi `SET_CLIENT_MODE` ngồi vào ghế rồi
-   **không đi nước nào** -> hết giờ, thua -> chủ +5.760/lượt (guest 16k chuyển được 2 lượt).
+   (`--join-log` đọc id bàn mới nhất từ log chủ), gửi `SET_CLIENT_MODE` ngồi vào ghế,
+   **ván bắt đầu là gửi `SURRENDER` (534) ngay** -> thua tức thì (~1-2s thay vì chờ
+   timeout 30s), chủ +5.760/lượt (guest 16k chuyển được 2 lượt).
 3. Guest < `--stop-below` (5.000) -> xoá profile + session, bridge nick mới (2000 xu).
 4. Chờ đối thủ > `--no-opp` (120s): >= 6.000 -> chuyển xu luôn; hết bot sau khi
    đã chơi -> làm mới bàn giữ nguyên nick; bàn mới vẫn không có bot (2 lần) ->
