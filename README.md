@@ -4,9 +4,10 @@ Bot Othello (gamevh.net qua bridge game8) tự động:
 - **Chủ bàn**: tài khoản chính tạo bàn 6.000 xu ngồi chờ, thắng các guest -> gom xu.
 - **Fleet guest**: N nick guest farm Othello ở 300 xu (bot game vào) tới khi hết bot;
   đủ >= 6.000 xu thì vào bàn chủ đứng im (thua) để chuyển xu về chủ.
-- **Cứu slot bằng caro**: slot hết bot mà còn 400–5.999 xu thì chuyển sang caro 400 xu
-  (WS thuần + engine embryo, không cần trình duyệt) farm tiếp tới 6.000 rồi mới transfer;
-  hết xu mới đổi nick.
+- **Cứu slot bằng caro** (tắt mặc định — bật bằng `CARO=1`): slot hết bot mà còn
+  400–5.999 xu thì chuyển sang caro 400 xu (WS thuần + engine embryo) farm tới 6.000
+  rồi mới transfer; hết xu mới đổi nick. Lưu ý caro bot tạo bàn rồi chờ đối thủ
+  tối đa 180s, nhiều slot cùng chờ thì dễ trông như "không vào bàn".
 
 > Repo PRIVATE vì chứa tài khoản game và logic farm/transfer.
 

@@ -69,6 +69,7 @@ def worker(i, a):
     session = slot / "session.json"
     runner = ROOT / "run_othello_game8.py"
     tag = f"g{i}"
+    caro_on = os.environ.get("CARO", "0") == "1"
     refresh_fail = 0
     while True:
         if not session.exists():
@@ -93,7 +94,12 @@ def worker(i, a):
                        "--time", str(a.time), "--ethreads", str(a.ethreads)], ROOT)
             log(tag, f"transfer exit={rc2}")
             if rc2 != 0:
-                log(tag, "transfer loi — thu caro/transfer lai")
+                if caro_on:
+                    log(tag, "transfer loi — thu caro/transfer lai")
+                else:
+                    log(tag, "transfer loi — farm tiep (giu nick)")
+                    time.sleep(30)
+                    continue
         elif rc == 5:
             log(tag, "het bot o ban nay — lam moi ban (giu nick)")
             refresh_fail = 0
@@ -106,11 +112,12 @@ def worker(i, a):
                 time.sleep(2)
                 continue
             log(tag, f"lam moi {a.refresh_tries} lan van khong co bot — doi nick")
-        res = try_caro_transfer(tag, a, profile, session)
-        if res in (2, 3):
-            log(tag, "transfer/caro khong xong — farm tiep (giu nick)")
-            time.sleep(10)
-            continue
+        if caro_on:
+            res = try_caro_transfer(tag, a, profile, session)
+            if res in (2, 3):
+                log(tag, "transfer/caro khong xong — farm tiep (giu nick)")
+                time.sleep(10)
+                continue
         log(tag, "doi nick moi")
         refresh_fail = 0
         shutil.rmtree(profile, ignore_errors=True)
