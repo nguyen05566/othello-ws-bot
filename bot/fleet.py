@@ -35,10 +35,11 @@ def run(cmd, cwd):
 
 def try_caro_transfer(tag, a, profile, session):
     """Cuu slot het bot: caro 400 -> target roi transfer vao ban chu.
-    0 = transfer xong (doi nick), 1 = khong cuu duoc, 2 = transfer loi (farm tiep)."""
+    0 = transfer xong (doi nick), 1 = loi/het xu (doi nick),
+    2 = transfer loi (farm tiep), 3 = ket, con xu (farm tiep giu nick)."""
     if not session.exists():
         return 1
-    target = a.caro_target or a.stop_below
+    target = a.caro_target
     log(tag, f"thu caro bet-id={a.caro_bet} -> {target} cuu slot ...")
     rc = run([PY, "-u", str(ROOT / "caro_farm.py"), "--session", str(session),
               "--bet-id", str(a.caro_bet), "--target", str(target),
@@ -53,7 +54,7 @@ def try_caro_transfer(tag, a, profile, session):
                "--profile", str(profile), "--session", str(session),
                "--join-log", str(a.owner_log), "--idle",
                "--owner-name", str(a.owner_name),
-               "--transfer-min", str(a.stop_below),
+               "--transfer-min", str(target),
                "--stop-below", str(a.stop_below),
                "--time", str(a.time), "--ethreads", str(a.ethreads)], ROOT)
     log(tag, f"transfer exit={rc2}")
@@ -108,8 +109,8 @@ def worker(i, a):
                 continue
             log(tag, f"lam moi {a.refresh_tries} lan van khong co bot — doi nick")
         res = try_caro_transfer(tag, a, profile, session)
-        if res == 2:
-            log(tag, "transfer loi — farm tiep (giu nick)")
+        if res in (2, 3):
+            log(tag, "transfer/caro khong xong — farm tiep (giu nick)")
             time.sleep(10)
             continue
         log(tag, "doi nick moi")
@@ -145,8 +146,8 @@ def main():
                     help="giãn cách khởi động các slot (giây)")
     ap.add_argument("--caro-bet", type=int, default=4,
                     help="betAmtId caro (4 = 400 xu)")
-    ap.add_argument("--caro-target", type=int, default=0,
-                    help="target xu caro (0 = dùng stop-below)")
+    ap.add_argument("--caro-target", type=int, default=6000,
+                    help="target xu caro + transfer (bằng entrance bàn chủ)")
     ap.add_argument("--caro-runtime", type=int, default=1500,
                     help="giây tối đa mỗi lượt caro")
     ap.add_argument("--caro-no-opp", type=int, default=180,

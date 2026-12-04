@@ -4,8 +4,8 @@
 Exit codes (fleet dùng):
   0 = đạt target (chuyển xu)
   2 = hết xu (< bet) — đổi nick
-  3 = không có bot vào bàn quá --no-opp — đổi nick
-  1 = lỗi session/WS — để fleet xử lý như farm lỗi
+  3 = kẹt (không có đối thủ / hết runtime) nhưng còn xu — giữ nick, farm tiếp
+  1 = lỗi session/WS thật — đổi nick
 """
 import argparse
 import os
@@ -41,8 +41,7 @@ def main():
     bot.http_login()
     log(f"[farm] nick={bot.nick} balance={bot.balance}")
 
-    if args.runtime:
-        threading.Timer(args.runtime, lambda: os._exit(0)).start()
+    t_start = time.time()
 
     if args.no_opp:
         def _watch():
@@ -76,6 +75,9 @@ def main():
             if bal >= args.target and not bot.playing:
                 log(f"[target] {bal} >= {args.target} — dừng caro")
                 os._exit(0)
+            if args.runtime and time.time() - t_start > args.runtime and not bot.playing:
+                log(f"[target] het gio {args.runtime}s (xu {bal}) — dung, giu xu (exit 3)")
+                os._exit(3)
             if args.stop_below and bal < args.stop_below and not bot.playing:
                 log(f"[target] {bal} < {args.stop_below} — dừng")
                 os._exit(2)
@@ -86,8 +88,15 @@ def main():
     except Exception as e:
         log(f"[farm] loi: {type(e).__name__}: {e}")
         os._exit(1)
-    log("[farm] WS đóng — exit 1")
-    os._exit(1)
+    if getattr(bot, "broke", False):
+        log("[farm] WS đóng sau status 17 — hết xu (exit 2)")
+        os._exit(2)
+    bal = bot.balance
+    if bal is not None and bal < bet:
+        log(f"[farm] WS đóng, {bal} < cược {bet} — hết xu (exit 2)")
+        os._exit(2)
+    log("[farm] WS đóng — giữ xu, coi như kẹt (exit 3)")
+    os._exit(3)
 
 
 if __name__ == "__main__":

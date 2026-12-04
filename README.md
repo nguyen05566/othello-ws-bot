@@ -18,7 +18,7 @@ bot/
   run_othello_game8.py  # guest: bridge game8 (Playwright) -> session -> bot
   fleet.py              # giám sát N guest (farm -> transfer -> cứu caro -> đổi nick)
   caro_bot.py           # WS client caro 15x19 (protocol gamvh.user.js) + embryo
-  caro_farm.py          # chạy caro tới target rồi thoát (exit 0 = transfer)
+  caro_farm.py          # chạy caro tới target (0=transfer, 2=hết xu, 3=kẹt giữ xu, 1=lỗi)
   embryo_carowe.py      # wrapper engine embryo caro6 (GTP)
   embryo-engine/        # binary pbrain-embryo.x86_64 (không commit — copy/symlink)
   gamevh_ws.py          # frame protocol WS gamevh
