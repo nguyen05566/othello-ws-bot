@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""gift_loop.py — slot luân phiên nick cho othello:
+
+  bridge nick mới (2000 xu) -> tạo bàn theo GIFT_BET -> ngồi (SET_CLIENT_MODE)
+  -> có người vào, match start -> SURRENDER (thua) -> thoát -> nick mới.
+
+Chạy mãi cho tới khi bị kill. Mỗi slot có profile + session riêng.
+Env: SLOT, GIFT_BET (mặc định 5 = 1500 xu), GIFT_RUNTIME (giây tối đa/nick),
+     GIFT_BASE (thư mục làm việc của slot), GIFT_STAGGER.
+"""
+import os
+import random
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SLOT = os.environ.get("SLOT", "0")
+BASE = Path(os.environ.get("GIFT_BASE", f"/tmp/gift_{SLOT}"))
+BET = os.environ.get("GIFT_BET", "5")
+RUNTIME = os.environ.get("GIFT_RUNTIME", "3600")   # giây tối đa mỗi nick
+NO_OPP = os.environ.get("GIFT_NO_OPP", "0")        # 0 = không bật (chờ tới RUNTIME)
+
+
+def log(m):
+    print(f"[{time.strftime('%H:%M:%S')}] [slot{SLOT}] {m}", flush=True)
+
+
+def one_nick(n):
+    profile = BASE / "profile"
+    session = BASE / "session.json"
+    shutil.rmtree(profile, ignore_errors=True)
+    try:
+        session.unlink()
+    except FileNotFoundError:
+        pass
+    log(f"=== nick #{n}: bridge mới, tạo bàn bet={BET} ===")
+    cmd = [
+        sys.executable, "-u", "run_othello_game8.py",
+        "--profile", str(profile),
+        "--session", str(session),
+        "--bet", BET,
+        "--time", "300",
+        "--idle", "--one-shot",
+        "--ethreads", "1",
+        "--runtime", RUNTIME,
+    ]
+    if NO_OPP != "0":
+        cmd += ["--no-opp", NO_OPP]
+    t0 = time.time()
+    try:
+        p = subprocess.run(cmd, cwd=str(ROOT))
+        rc = p.returncode
+    except Exception as e:
+        log(f"runner lỗi: {type(e).__name__}: {e}")
+        rc = -1
+    log(f"nick #{n} xong sau {int(time.time() - t0)}s exit={rc}")
+    return rc
+
+
+def main():
+    BASE.mkdir(parents=True, exist_ok=True)
+    stagger = float(os.environ.get("GIFT_STAGGER", "0"))
+    if stagger:
+        time.sleep(stagger)
+    n = 0
+    while True:
+        n += 1
+        try:
+            one_nick(n)
+        except Exception as e:
+            log(f"vòng lỗi: {type(e).__name__}: {e}")
+        time.sleep(random.uniform(3, 9))
+
+
+if __name__ == "__main__":
+    main()

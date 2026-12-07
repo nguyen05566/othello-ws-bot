@@ -1,0 +1,55 @@
+name: othello-gift-tables
+on:
+  workflow_dispatch:
+    inputs:
+      slots:
+        description: "Số nick luân phiên"
+        default: "10"
+      hours:
+        description: "Số giờ chạy"
+        default: "6"
+      bet:
+        description: "betAmtId othello (3=300, 5=1500, 6=3000, 7=6000)"
+        default: "5"
+concurrency: gift-tables
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 420
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: Launch slots
+        env:
+          SLOTS: ${{ github.event.inputs.slots }}
+          HOURS: ${{ github.event.inputs.hours }}
+          GIFT_BET: ${{ github.event.inputs.bet }}
+        run: |
+          set -e
+          echo "slots=$SLOTS hours=$HOURS bet=$GIFT_BET"
+          for i in $(seq 1 "$SLOTS"); do
+            SLOT="$i" GIFT_BET="$GIFT_BET" GIFT_RUNTIME="3600" \
+              nohup python3 -u bot/gift_loop.py > "/tmp/gift_$i.log" 2>&1 &
+            echo "slot $i pid=$!"
+            sleep 18
+          done
+          sleep "$(( HOURS * 3600 ))" || true
+          pkill -f gift_loop.py || true
+          pkill -f run_othello_game8.py || true
+      - name: Summary
+        if: always()
+        run: |
+          echo "=== per-slot last lines ==="
+          for f in /tmp/gift_*.log; do
+            echo "--- $f"; grep -E '===|nick #[0-9]+ xong|tạo bàn|surrender|one-shot|balance|err|ERROR' "$f" | tail -12 || true
+          done
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gift-logs
+          path: /tmp/gift_*.log
+          if-no-files-found: warn

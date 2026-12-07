@@ -283,6 +283,8 @@ def main():
                     help="dừng transfer khi balance < stop_below")
     ap.add_argument("--transfer-min", type=int, default=6000,
                     help="số dư tối thiểu để chuyển xu (bằng entrance bàn chủ)")
+    ap.add_argument("--one-shot", action="store_true",
+                    help="idle: sau lần đầu hàng đầu tiên thì thoát (đổi nick)")
     ap.add_argument("--idle", action="store_true",
                     help="không đi nước nào (thua do hết giờ — để chủ thắng)")
     ap.add_argument("--profile", default=None, help="thư mục profile Chromium (nick riêng)")
@@ -307,6 +309,7 @@ def main():
                      time_ms=a.time, edax_path=a.edax, session_file=str(SESSION_FILE),
                      join_id=a.join, throw=a.throw, threads=a.ethreads)
     bot.idle = a.idle
+    bot.one_shot = a.one_shot
     if a.owner_name:
         bot.owner_name = a.owner_name
 

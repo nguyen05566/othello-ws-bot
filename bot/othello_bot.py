@@ -309,6 +309,7 @@ class OthelloBot:
         self.my_slot = -1
         self.close_after_game = False
         self.idle = False
+        self.one_shot = False
         self.surrendered = False
         self.recreate_after_game = False
         self.game_end_event = threading.Event()
@@ -744,6 +745,9 @@ class OthelloBot:
                         log("[surrender] đã gửi lệnh đầu hàng")
                     except Exception as e:
                         log(f"[surrender] gửi lỗi: {e}")
+                    if self.one_shot:
+                        log("[one-shot] đầu hàng xong — thoát để đổi nick")
+                        self.stop_flag = True
                 continue
             if self.my_slot < 0:
                 continue
