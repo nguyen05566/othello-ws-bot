@@ -99,3 +99,33 @@ Codespaces free tier có hạn giờ/tháng — phù hợp test hơn là chạy 
   Bàn caro 15x19; server tự đặt quân đầu ở tâm, ta đưa vào history với symbol thật
   (0 = O, 1 = X) nên engine hiểu đúng lượt.
 - Engine caro: `embryo-engine/pbrain-embryo.x86_64` (42MB, không commit).
+
+## Gift tables — tạo bàn othello từ nick game8 (chạy thủ công)
+
+Workflow: `othello-gift-tables` (chỉ chạy khi bấm dispatch). Mỗi slot: bridge nick
+mới từ game8 (2000 xu) -> tạo bàn othello `bet` -> SET_CLIENT_MODE -> có người
+vào, match start -> SURRENDER ngay trong handler START_MATCH -> đợi GAMEOVER ->
+thoát -> nick mới. Othello lỗi 2 lần liên tiếp -> fallback caro 2000 xu
+(`caro_gift.py`). Không cần Edax (engine=None).
+
+Chạy lại bằng token:
+
+```bash
+T=<GITHUB_TOKEN>
+curl -s -X POST -H "Authorization: token $T" \
+  -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/nguyen05566/othello-ws-bot/actions/workflows/gift-tables.yml/dispatches \
+  -d '{"ref":"main","inputs":{"slots":"60","hours":"6","bet":"5","per_shard":"5","caro_shards":"0"}}'
+```
+
+Input:
+- `slots`   tổng nick luân phiên (mặc định 60)
+- `per_shard` slot/runner (5; `slots/per_shard` = số runner song song, tối đa 12)
+- `hours`   thời gian chạy (có thể thập phân, vd `0.25`)
+- `bet`     betAmtId othello: 3=300, 5=1500, 6=3000, 7=6000 (server KHÔNG có 2000)
+- `caro_shards` số runner đầu chạy caro 2000 xu (0 = hết othello)
+
+Dừng: `curl -X POST -H "Authorization: token $T" https://api.github.com/repos/nguyen05566/othello-ws-bot/actions/runs/<run_id>/cancel`
+
+Mức cược othello (probe LIST_BET_AMT): 30/60/150/300/600/1500/3000/6000/15000/30000/60000/150000.
+Mức cược caro (BET_LADDER): 20/40/100/200/400/1000/2000.
