@@ -74,13 +74,10 @@ def fetch_game8_frame(attempts=3):
 
             pg.on("websocket", on_ws)
             try:
-                pg.goto(GAME8_URL, wait_until="networkidle", timeout=60000)
-            except Exception:
-                try:
-                    pg.goto(GAME8_URL, wait_until="domcontentloaded", timeout=60000)
-                except Exception as e:
-                    log(f"[game8] goto lỗi: {e}")
-            pg.wait_for_timeout(6000)
+                pg.goto(GAME8_URL, wait_until="domcontentloaded", timeout=45000)
+            except Exception as e:
+                log(f"[game8] goto lỗi: {e}")
+            pg.wait_for_timeout(1500)
             for click in (
                 "(() => { const b = document.getElementById('g8plugin__splash-button'); if (b) b.click(); })()",
             ):
@@ -93,8 +90,8 @@ def fetch_game8_frame(attempts=3):
             except Exception:
                 pass
             t0 = time.time()
-            while time.time() - t0 < 90 and "frame" not in frame_holder:
-                pg.wait_for_timeout(1000)
+            while time.time() - t0 < 60 and "frame" not in frame_holder:
+                pg.wait_for_timeout(300)
             ctx.close()
         if "frame" in frame_holder:
             log(f"[game8] OK frame 60236 ({len(frame_holder['frame'])} bytes)")
@@ -197,7 +194,7 @@ def login_cookies(nick, token):
             pg.goto(url, wait_until="domcontentloaded", timeout=30000)
         except Exception as e:
             log(f"[login] goto token_login lỗi: {e}")
-        pg.wait_for_timeout(3000)
+        pg.wait_for_timeout(1200)
         raw = ctx.cookies("https://vh9.me")
         ctx.close()
     if not raw:

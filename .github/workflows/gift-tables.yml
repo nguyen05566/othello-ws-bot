@@ -58,14 +58,14 @@ jobs:
           procs = []
           for slot in range(lo, hi):
               env = dict(os.environ, SLOT=str(slot), GIFT_BET=bet,
-                         GIFT_RUNTIME="3600", PYTHONUNBUFFERED="1",
-                         GIFT_STAGGER=str(max(0, (slot - lo) * 15)))
+                         GIFT_RUNTIME=os.environ.get("GIFT_RUNTIME", "900"), PYTHONUNBUFFERED="1",
+                         GIFT_STAGGER=str(max(0, (slot - lo) * 6)))
               fd = open(f"/tmp/gift_{slot}.log", "w")
               p = subprocess.Popen([sys.executable, "-u", "bot/gift_loop.py"],
                                    cwd=".", env=env, stdout=fd, stderr=subprocess.STDOUT)
               procs.append((slot, p, fd))
               print(f"shard slot {slot} pid={p.pid}", flush=True)
-              time.sleep(3)
+              time.sleep(1)
           deadline = time.time() + int(float(hours) * 3600)
           while time.time() < deadline:
               if all(p.poll() is not None for _, p, _ in procs):

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 SLOT = os.environ.get("SLOT", "0")
 BASE = Path(os.environ.get("GIFT_BASE", f"/tmp/gift_{SLOT}"))
 BET = os.environ.get("GIFT_BET", "5")
-RUNTIME = os.environ.get("GIFT_RUNTIME", "3600")   # giây tối đa mỗi nick
+RUNTIME = os.environ.get("GIFT_RUNTIME", "900")    # giây tối đa mỗi nick (15p xoay nhanh)
 NO_OPP = os.environ.get("GIFT_NO_OPP", "0")        # 0 = không bật (chờ tới RUNTIME)
 
 
@@ -129,7 +129,7 @@ def main():
                 except Exception as e:
                     log(f"caro fallback lỗi: {type(e).__name__}: {e}")
                 othello_fails = 0
-        time.sleep(random.uniform(3, 9))
+        time.sleep(random.uniform(1, 3))
 
 
 if __name__ == "__main__":
