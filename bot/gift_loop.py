@@ -22,6 +22,7 @@ SLOT = os.environ.get("SLOT", "0")
 BASE = Path(os.environ.get("GIFT_BASE", f"/tmp/gift_{SLOT}"))
 BET = os.environ.get("GIFT_BET", "5")
 RUNTIME = os.environ.get("GIFT_RUNTIME", "900")    # giây tối đa mỗi nick (15p xoay nhanh)
+GAME = os.environ.get("GIFT_GAME", "othello")   # othello | caro
 NO_OPP = os.environ.get("GIFT_NO_OPP", "0")        # 0 = không bật (chờ tới RUNTIME)
 
 
@@ -111,8 +112,16 @@ def main():
         time.sleep(stagger)
     n = 0
     othello_fails = 0
+    log(f"game mode: {GAME}")
     while True:
         n += 1
+        if GAME == "caro":
+            try:
+                one_nick_caro(n)
+            except Exception as e:
+                log(f"caro vòng lỗi: {type(e).__name__}: {e}")
+            time.sleep(random.uniform(1, 3))
+            continue
         try:
             rc = one_nick(n)
         except Exception as e:

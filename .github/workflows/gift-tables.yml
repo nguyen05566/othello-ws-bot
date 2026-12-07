@@ -14,6 +14,9 @@ on:
       per_shard:
         description: "Số slot mỗi shard (5 = nhẹ RAM, nhiều shard song song)"
         default: "5"
+      caro_shards:
+        description: "Số shard chạy caro 2000 xu (còn lại chạy othello 1500)"
+        default: "4"
 concurrency: gift-tables-${{ github.run_id }}
 jobs:
   run:
@@ -35,6 +38,7 @@ jobs:
           HOURS: ${{ github.event.inputs.hours }}
           GIFT_BET: ${{ github.event.inputs.bet }}
           PER_SHARD: ${{ github.event.inputs.per_shard }}
+          CARO_SHARDS: ${{ github.event.inputs.caro_shards }}
         run: |
           set -e
           python3 - <<'PY'
@@ -51,13 +55,16 @@ jobs:
           if [ "$SHARD_ID" -gt "$SHARDS" ]; then echo "shard $SHARD_ID không cần — bỏ qua"; exit 0; fi
           SLOT_LO=$(( (SHARD_ID - 1) * PER_SHARD + 1 ))
           SLOT_HI=$(( SHARD_ID * PER_SHARD ))
-          python3 - "$SLOT_LO" "$SLOT_HI" "$HOURS" "$GIFT_BET" <<'PYEOF'
+          CARO_SHARDS="${CARO_SHARDS:-0}"
+          if [ "$SHARD_ID" -le "$CARO_SHARDS" ]; then GAME=caro; else GAME=othello; fi
+          echo "shard $SHARD_ID -> game=$GAME slots $SLOT_LO..$((SLOT_HI-1))"
+          python3 - "$SLOT_LO" "$SLOT_HI" "$HOURS" "$GIFT_BET" "$GAME" <<'PYEOF'
           import os, subprocess, sys, time
-          lo, hi, hours, bet = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4]
+          lo, hi, hours, bet, game = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5]
           import signal
           procs = []
           for slot in range(lo, hi):
-              env = dict(os.environ, SLOT=str(slot), GIFT_BET=bet,
+              env = dict(os.environ, SLOT=str(slot), GIFT_BET=bet, GIFT_GAME=game,
                          GIFT_RUNTIME=os.environ.get("GIFT_RUNTIME", "900"), PYTHONUNBUFFERED="1",
                          GIFT_STAGGER=str(max(0, (slot - lo) * 6)))
               fd = open(f"/tmp/gift_{slot}.log", "w")
