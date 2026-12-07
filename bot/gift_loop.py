@@ -61,18 +61,74 @@ def one_nick(n):
     return rc
 
 
+def one_nick_caro(n):
+    """Fallback: nick mới -> bàn caro 2000 xu (bet id 6) -> surrender khi start."""
+    profile = BASE / "profile"
+    session = BASE / "session.json"
+    shutil.rmtree(profile, ignore_errors=True)
+    try:
+        session.unlink()
+    except FileNotFoundError:
+        pass
+    log(f"=== nick #{n} [CARO FALLBACK]: bridge mới, bàn caro bet 2000 (id6) ===")
+    cmd = [
+        sys.executable, "-u", "run_othello_game8.py",
+        "--profile", str(profile),
+        "--session", str(session),
+        "--time", "300",
+        "--ethreads", "1",
+        "--runtime", "240",
+    ]
+    t0 = time.time()
+    try:
+        p = subprocess.run(cmd, cwd=str(ROOT))
+        bridged = session.exists()
+    except Exception as e:
+        log(f"bridge lỗi: {type(e).__name__}: {e}")
+        return -1
+    if not bridged:
+        log("bridge không tạo được session — bỏ nick")
+        return -1
+    log(f"bridge OK ({int(time.time() - t0)}s) -> caro_gift")
+    cmd = [
+        sys.executable, "-u", "caro_gift.py",
+        "--session", str(session),
+        "--bet-id", "6",
+        "--runtime", "3600",
+    ]
+    try:
+        p = subprocess.run(cmd, cwd=str(ROOT))
+        return p.returncode
+    except Exception as e:
+        log(f"caro_gift lỗi: {type(e).__name__}: {e}")
+        return -1
+
+
 def main():
     BASE.mkdir(parents=True, exist_ok=True)
     stagger = float(os.environ.get("GIFT_STAGGER", "0"))
     if stagger:
         time.sleep(stagger)
     n = 0
+    othello_fails = 0
     while True:
         n += 1
         try:
-            one_nick(n)
+            rc = one_nick(n)
         except Exception as e:
             log(f"vòng lỗi: {type(e).__name__}: {e}")
+            rc = -1
+        if rc == 0:
+            othello_fails = 0
+        else:
+            othello_fails += 1
+            if othello_fails >= 2:
+                log(f"othello lỗi {othello_fails} lần liên tiếp — chuyển caro")
+                try:
+                    one_nick_caro(n)
+                except Exception as e:
+                    log(f"caro fallback lỗi: {type(e).__name__}: {e}")
+                othello_fails = 0
         time.sleep(random.uniform(3, 9))
 
 

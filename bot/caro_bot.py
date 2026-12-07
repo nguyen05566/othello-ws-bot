@@ -32,6 +32,7 @@ CARO_CMD = {
     415: "TABLE_DATA", 417: "START_MATCH", 418: "GAMEOVER",
     420: "SET_TURN", 421: "SET_PLAYER_STATUS", 431: "BALANCE_CHANGED",
     433: "GET_TABLE_DATA_EX", 434: "SET_READY", 502: "PLAY", 529: "MOVE",
+    534: "SURRENDER",
 }
 REQ_CMDS = {302, 401, 405, 502}
 
@@ -140,6 +141,8 @@ class CaroBot:
         self.last_opp_left = 0.0
         self.waiting_since = 0.0
         self.broke = False
+        self.surrender_on_start = False
+        self.surrendered = False
 
     # ---------------- login / WS ----------------
     def http_login(self):
@@ -484,6 +487,15 @@ class CaroBot:
                 continue
             self.turn_event.clear()
             if not self.playing or self.my_slot is None:
+                continue
+            if self.surrender_on_start and not self.surrendered:
+                self.surrendered = True
+                log("[surr] match start — đầu hàng ngay")
+                try:
+                    self.send(534)
+                except Exception as e:
+                    log(f"[surr] lỗi: {e}")
+                time.sleep(1.0)
                 continue
             if self.turn_slot != self.my_slot:
                 continue

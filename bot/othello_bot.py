@@ -319,10 +319,12 @@ class OthelloBot:
         self.entrance = 0
         self.players = []
         if not edax_path or not os.path.exists(edax_path):
-            raise RuntimeError(f"không tìm thấy binary Edax: {edax_path!r} — dùng --edax")
-        self.engine = EdaxEngine(edax_path, move_time_ms=max(100, time_ms),
-                                 threads=threads)
-        self.engine.start()
+            log(f"[warn] không có Edax ({edax_path!r}) — chế độ không đánh (engine=None)")
+            self.engine = None
+        else:
+            self.engine = EdaxEngine(edax_path, move_time_ms=max(100, time_ms),
+                                     threads=threads)
+            self.engine.start()
         self.board = bytearray(64)
         self.my_color = None          # WHITE/BLACK
         self.turn_color = None        # màu tới lượt
@@ -752,6 +754,9 @@ class OthelloBot:
             if self.my_slot < 0:
                 continue
             if self.turn_color != self.my_color:
+                continue
+            if self.engine is None:
+                time.sleep(0.6)
                 continue
             mv = valid_moves(self.board, self.my_color)
             if not mv:
