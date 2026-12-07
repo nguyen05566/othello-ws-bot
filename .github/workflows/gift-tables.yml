@@ -3,53 +3,98 @@ on:
   workflow_dispatch:
     inputs:
       slots:
-        description: "Số nick luân phiên"
-        default: "10"
+        description: "Tổng số nick luân phiên (10/shard, tối đa 6 shard)"
+        default: "40"
       hours:
-        description: "Số giờ chạy"
+        description: "Số giờ chạy (mỗi shard)"
         default: "6"
       bet:
         description: "betAmtId othello (3=300, 5=1500, 6=3000, 7=6000)"
         default: "5"
-concurrency: gift-tables
+      per_shard:
+        description: "Số slot mỗi shard (8 = ~4GB RAM, an toàn)"
+        default: "8"
+concurrency: gift-tables-${{ github.run_id }}
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 420
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+        with: { python-version: "3.11" }
       - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
-      - name: Launch slots
+      - name: Launch slots (shard ${{ matrix.shard }})
         env:
-          SLOTS: ${{ github.event.inputs.slots }}
+          SHARD: ${{ github.event.inputs.slots }}
           HOURS: ${{ github.event.inputs.hours }}
           GIFT_BET: ${{ github.event.inputs.bet }}
+          PER_SHARD: ${{ github.event.inputs.per_shard }}
         run: |
           set -e
-          echo "slots=$SLOTS hours=$HOURS bet=$GIFT_BET"
-          for i in $(seq 1 "$SLOTS"); do
-            SLOT="$i" GIFT_BET="$GIFT_BET" GIFT_RUNTIME="3600" \
-              nohup python3 -u bot/gift_loop.py > "/tmp/gift_$i.log" 2>&1 &
-            echo "slot $i pid=$!"
-            sleep 18
-          done
-          sleep "$(python3 -c "print(int(float('$HOURS')*3600))")" || true
-          pkill -f gift_loop.py || true
-          pkill -f run_othello_game8.py || true
+          python3 - <<'PY'
+          import os
+          slots = int(os.environ["SHARD"]); per = int(os.environ.get("PER_SHARD", "10"))
+          import math
+          n_shards = math.ceil(slots / per)
+          os.environ["SHARDS"] = str(n_shards)
+          print(f"total={slots} per_shard={per} shards={n_shards}")
+          PY
+          SHARDS=$(python3 -c "import math, os; print(math.ceil(int(os.environ['SHARD']) / int(os.environ.get('PER_SHARD', '8'))))")
+          echo "shards=$SHARDS"
+          SHARD_ID=${{ matrix.shard }}
+          if [ "$SHARD_ID" -gt "$SHARDS" ]; then echo "shard $SHARD_ID không cần — bỏ qua"; exit 0; fi
+          SLOT_LO=$(( (SHARD_ID - 1) * PER_SHARD + 1 ))
+          SLOT_HI=$(( SHARD_ID * PER_SHARD ))
+          python3 - "$SLOT_LO" "$SLOT_HI" "$HOURS" "$GIFT_BET" <<'PYEOF'
+          import os, subprocess, sys, time
+          lo, hi, hours, bet = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4]
+          import signal
+          procs = []
+          for slot in range(lo, hi):
+              env = dict(os.environ, SLOT=str(slot), GIFT_BET=bet,
+                         GIFT_RUNTIME="3600", PYTHONUNBUFFERED="1",
+                         GIFT_STAGGER=str(max(0, (slot - lo) * 15)))
+              fd = open(f"/tmp/gift_{slot}.log", "w")
+              p = subprocess.Popen([sys.executable, "-u", "bot/gift_loop.py"],
+                                   cwd=".", env=env, stdout=fd, stderr=subprocess.STDOUT)
+              procs.append((slot, p, fd))
+              print(f"shard slot {slot} pid={p.pid}", flush=True)
+              time.sleep(3)
+          deadline = time.time() + int(float(hours) * 3600)
+          while time.time() < deadline:
+              if all(p.poll() is not None for _, p, _ in procs):
+                  break
+              time.sleep(10)
+          for slot, p, fd in procs:
+              if p.poll() is None:
+                  print(f"stopping slot {slot}", flush=True)
+                  p.terminate()
+          for slot, p, fd in procs:
+              try:
+                  p.wait(20)
+              except Exception:
+                  p.kill()
+              fd.close()
+          print("SHARD DONE", flush=True)
+          PYEOF
       - name: Summary
         if: always()
         run: |
-          echo "=== per-slot last lines ==="
           for f in /tmp/gift_*.log; do
-            echo "--- $f"; grep -E '===|nick #[0-9]+ xong|tạo bàn|surrender|one-shot|balance|err|ERROR' "$f" | tail -12 || true
+            [ -f "$f" ] || continue
+            echo "--- $f"
+            grep -E '===|tạo bàn|balance|surrender|one-shot|CARO FALLBACK|\[err\]|Traceback' "$f" | tail -8 || true
           done
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gift-logs
+          name: gift-logs-shard-${{ matrix.shard }}
           path: /tmp/gift_*.log
           if-no-files-found: warn
