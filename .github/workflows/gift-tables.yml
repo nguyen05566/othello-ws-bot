@@ -36,7 +36,7 @@ jobs:
             echo "slot $i pid=$!"
             sleep 18
           done
-          sleep "$(( HOURS * 3600 ))" || true
+          sleep "$(python3 -c "print(int(float('$HOURS')*3600))")" || true
           pkill -f gift_loop.py || true
           pkill -f run_othello_game8.py || true
       - name: Summary
