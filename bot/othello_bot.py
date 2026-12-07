@@ -487,6 +487,15 @@ class OthelloBot:
             self.turn_event.set()
             log(f"[match] START {hc}x{vc} turn={'w' if self.turn_color==WHITE else 'b'} "
                 f"myColor={'w' if self.my_color==WHITE else 'b'}")
+            if self.idle:
+                # gift mode: đầu hàng ngay khi match bắt đầu, không đợi tới lượt
+                self.surrendered = True
+                time.sleep(0.5)
+                try:
+                    self.ws.send(out_msg("SURRENDER"))
+                    log("[surrender] gửi đầu hàng ngay khi START_MATCH")
+                except Exception as e:
+                    log(f"[surrender] gửi lỗi: {e}")
         elif cmd == "SET_TURN":
             slot_id = r.byte()
             turn_timeout = r.short()
@@ -747,9 +756,16 @@ class OthelloBot:
                         log("[surrender] đã gửi lệnh đầu hàng")
                     except Exception as e:
                         log(f"[surrender] gửi lỗi: {e}")
-                    if self.one_shot:
-                        log("[one-shot] đầu hàng xong — thoát để đổi nick")
-                        self.stop_flag = True
+                if self.one_shot and not self.playing:
+                    log("[one-shot] gameover nhận — thoát để đổi nick")
+                    self.stop_flag = True
+                elif self.one_shot and self.surrendered:
+                    # đợi GAMEOVER tối đa 8s để server ghi nhận thua
+                    t0 = time.time()
+                    while self.playing and time.time() - t0 < 8 and not self.stop_flag:
+                        time.sleep(0.3)
+                    log(f"[one-shot] kết thúc (playing={self.playing}) — đổi nick")
+                    self.stop_flag = True
                 continue
             if self.my_slot < 0:
                 continue
