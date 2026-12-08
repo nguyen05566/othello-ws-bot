@@ -1,0 +1,29 @@
+name: othello-probe-tables
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: Bridge one fresh nick and dump table listing frames
+        run: |
+          set -e
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'bot')
+          import run_othello_game8 as r
+          r.PROFILE = '/tmp/pprof'
+          r.SESSION_FILE = __import__('pathlib').Path('/tmp/s.json')
+          r.build_session(force=True)
+          print('session ok:', r.SESSION_FILE.read_text()[:120])
+          PY
+          python3 bot/probe_tables.py /tmp/s.json 2>&1 | tail -60
+        timeout-minutes: 18
