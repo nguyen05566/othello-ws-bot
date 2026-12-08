@@ -572,9 +572,9 @@ class OthelloBot:
             content = r.string()
             log(f"[alert] {content!r}")
         elif cmd in ("PLAYER_ENTERED", "PLAYER_EXITED"):
-            log(f"[{cmd.lower()}] {payload.hex()[:80]}")
+            log(f"[{cmd.lower()}] {payload.hex()[:400]}")
         else:
-            log(f"[rx] broadcast {cmd} len={len(payload)} hex={payload.hex()[:80]}")
+            log(f"[rx] broadcast {cmd} len={len(payload)} hex={payload.hex()[:400]}")
 
     # ----- luồng vào bàn -----
     def enter_zone(self):
