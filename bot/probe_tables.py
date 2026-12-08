@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""probe_tables.py — vào room othello rồi thử lệnh list bàn (412/411) raw, dump hex."""
+"""probe_tables.py — vào room othello rồi thử lệnh list bàn (412/411) raw, dump hex.
+Retry vì LOGIN đôi khi timeout; mỗi lần bridge lại nick mới."""
 import os
 import struct
 import sys
 import threading
 import time
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -44,41 +46,59 @@ class FakeEngine:
 othello_bot.EdaxEngine = FakeEngine
 
 
-def main():
-    session = sys.argv[1]
-    bot = OthelloBot(user="game8", password="", bet_amt_id=0, time_ms=500,
-                     edax_path="edax/lEdax", session_file=session)
-    bot.http_login()
-    bot.ws_connect()
-    bot.pending = {}
-    bot.rx_thread = threading.Thread(target=bot.rx_loop, daemon=True)
-    bot.rx_thread.start()
-    bot.send("LOGIN", othello_bot.write_ascii(bot.nick)
-             + othello_bot.write_int(bot.token)
-             + othello_bot.write_ascii("5.0.2")
-             + othello_bot.write_ascii("")
-             + othello_bot.write_ascii("othello")
-             + othello_bot.write_byte(1), timeout=10)
-    bot.enter_zone()
-    print(f"room_id={bot.room_id}", flush=True)
-
-    def try_raw(label, frame):
-        print(f"=== {label}: {frame.hex()}", flush=True)
-        try:
-            bot.ws.send(frame)
-        except Exception as e:
-            print(f"send err: {e}", flush=True)
-        time.sleep(4)
-
-    rid = bot.room_id
-    try_raw("412+roomId", struct.pack("!H", 412) + bytes([rid]))
-    try_raw("412+empty", struct.pack("!H", 412) + bytes([0]))
-    try_raw("411+roomId", struct.pack("!H", 411) + bytes([rid]))
-    print("done", flush=True)
+def attempt(session_file):
     try:
-        bot.ws.close()
-    except Exception:
-        pass
+        bot = OthelloBot(user="game8", password="", bet_amt_id=0, time_ms=500,
+                         edax_path="/dev/null", session_file=str(session_file))
+        bot.http_login()
+        bot.ws_connect()
+        bot.pending = {}
+        bot.rx_thread = threading.Thread(target=bot.rx_loop, daemon=True)
+        bot.rx_thread.start()
+        bot.send("LOGIN", othello_bot.write_ascii(bot.nick)
+                 + othello_bot.write_int(bot.token)
+                 + othello_bot.write_ascii("5.0.2")
+                 + othello_bot.write_ascii("")
+                 + othello_bot.write_ascii("othello")
+                 + othello_bot.write_byte(1), timeout=25)
+        log("[probe] LOGIN OK")
+        bot.enter_zone()
+        print(f"room_id={bot.room_id} tables_seen_in_zone", flush=True)
+
+        def try_raw(label, frame):
+            print(f"=== {label}: {frame.hex()}", flush=True)
+            try:
+                bot.ws.send(frame)
+            except Exception as e:
+                print(f"send err: {e}", flush=True)
+            time.sleep(5)
+
+        rid = bot.room_id
+        try_raw("412+roomId", struct.pack("!H", 412) + bytes([rid]))
+        try_raw("412+empty", struct.pack("!H", 412) + bytes([0]))
+        try_raw("411+roomId", struct.pack("!H", 411) + bytes([rid]))
+        try:
+            bot.ws.close()
+        except Exception:
+            pass
+        return True
+    except Exception as e:
+        print(f"[attempt] lỗi: {type(e).__name__}: {e}", flush=True)
+        return False
+
+
+def main():
+    session = Path(sys.argv[1])
+    for i in range(1, 6):
+        print(f"########## attempt {i} (session={session})", flush=True)
+        if not session.exists():
+            print("thiếu session file", flush=True)
+            return
+        if attempt(session):
+            print("PROBE_DONE_OK", flush=True)
+            return
+        time.sleep(5)
+    print("PROBE_DONE_FAIL", flush=True)
 
 
 if __name__ == "__main__":
