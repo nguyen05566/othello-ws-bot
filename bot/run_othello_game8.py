@@ -302,6 +302,7 @@ def main():
     if a.session:
         SESSION_FILE = Path(os.path.abspath(os.path.expanduser(a.session)))
     from othello_bot import OthelloBot
+    from gamevh_ws import write_ascii, write_int, write_byte
 
     build_session()
     bot = OthelloBot(user="game8", password="", bet_amt_id=a.bet,
