@@ -282,6 +282,8 @@ def main():
                     help="số dư tối thiểu để chuyển xu (bằng entrance bàn chủ)")
     ap.add_argument("--one-shot", action="store_true",
                     help="idle: sau lần đầu hàng đầu tiên thì thoát (đổi nick)")
+    ap.add_argument("--scan-dump", action="store_true",
+                    help="vào room rồi dump frame list bàn (không tạo bàn, không chơi)")
     ap.add_argument("--idle", action="store_true",
                     help="không đi nước nào (thua do hết giờ — để chủ thắng)")
     ap.add_argument("--profile", default=None, help="thư mục profile Chromium (nick riêng)")
@@ -307,6 +309,31 @@ def main():
                      join_id=a.join, throw=a.throw, threads=a.ethreads)
     bot.idle = a.idle
     bot.one_shot = a.one_shot
+    if a.scan_dump:
+        # dump frame list bàn trong room, không tạo bàn, không chơi
+        import gamevh_ws as _g
+        _orig_recv = _g.WS.recv_frame
+
+        def loud(self, timeout=15):
+            op, f = _orig_recv(self, timeout)
+            if f:
+                cid = (f[0] << 8) | f[1] if len(f) >= 2 else -1
+                nm = _g.NAME_BY_ID.get(cid, "?")
+                print(f"[FRAME] cmd={cid}({nm}) len={len(f)} hex={f.hex()}", flush=True)
+            return op, f
+
+        _g.WS.recv_frame = loud
+        bot.http_login()
+        bot.ws_connect()
+        bot.pending = {}
+        bot.rx_thread = threading.Thread(target=bot.rx_loop, daemon=True)
+        bot.rx_thread.start()
+        bot.send("LOGIN", write_ascii(bot.nick) + write_int(bot.token)
+                 + write_ascii("5.0.2") + write_ascii("") + write_ascii("othello")
+                 + write_byte(1), timeout=15)
+        print(f"[scan] LOGIN OK room-seek", flush=True)
+        bot.scan_tables([])
+        os._exit(0)
     if a.owner_name:
         bot.owner_name = a.owner_name
 

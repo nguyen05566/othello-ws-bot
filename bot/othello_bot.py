@@ -797,6 +797,25 @@ class OthelloBot:
                 log(f"[bot] PLAY {pos} (x={pos % 8},y={pos // 8}) OK")
 
     # ----- chạy 1 phiên -----
+    def scan_tables(self, names):
+        """Vào room rồi dump/quét bàn theo tên chủ bàn. names = list lower."""
+        import struct as _s
+        self.enter_zone()
+        print(f"[scan] room_id={self.room_id} names={names}", flush=True)
+        for label, frame in (
+            ("412+room", _s.pack("!H", 412) + bytes([self.room_id])),
+            ("412+zero", _s.pack("!H", 412) + bytes([0])),
+            ("411+room", _s.pack("!H", 411) + bytes([self.room_id])),
+            ("411+zero", _s.pack("!H", 411) + bytes([0])),
+        ):
+            print(f"[scan] === {label} {frame.hex()}", flush=True)
+            try:
+                self.ws.send(frame)
+            except Exception as e:
+                print(f"[scan] send err {e}", flush=True)
+            time.sleep(5)
+        print("[scan] done", flush=True)
+
     def run_once(self):
         self.session_over = False
         self.players = []
