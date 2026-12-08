@@ -797,7 +797,7 @@ class OthelloBot:
                 log(f"[bot] PLAY {pos} (x={pos % 8},y={pos // 8}) OK")
 
     # ----- chạy 1 phiên -----
-    def scan_tables(self, names):
+    def scan_tables(self, names, rid_entry=0x30):
         """Vào room rồi dump/quét bàn theo tên chủ bàn. names = list lower."""
         import struct as _s
         self.enter_zone()
@@ -814,6 +814,21 @@ class OthelloBot:
             except Exception as e:
                 print(f"[scan] send err {e}", flush=True)
             time.sleep(5)
+        # thử ENTER_CHILD_PLACE với id byte để xác nhận cách vào bàn
+        for variant in (bytes([rid_entry]), str(rid_entry).encode(), b""):
+            frame = struct.pack("!H", 402) + write_ascii(variant.decode("latin1")) + write_string("") + write_byte(0)
+            print(f"[scan] === try join placeId={variant!r} {frame.hex()}", flush=True)
+            try:
+                self.ws.send(frame)
+            except Exception as e:
+                print(f"[scan] join send err {e}", flush=True)
+            time.sleep(4)
+            try:
+                self.fetch_table()
+                for pl in self.players:
+                    print(f"[scan] players: {pl}", flush=True)
+            except Exception as e:
+                print(f"[scan] fetch err {e}", flush=True)
         print("[scan] done", flush=True)
 
     def run_once(self):
