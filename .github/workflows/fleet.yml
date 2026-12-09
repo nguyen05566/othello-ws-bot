@@ -3,10 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       slots:
-        description: "Số guest"
-        default: "15"
+        description: "Số guest game8 song song"
+        default: "5"
       hours:
         description: "Số giờ chạy"
+        default: "5"
+      bet:
+        description: "betAmtId bàn chủ (5 = 1500 xu)"
         default: "5"
 concurrency: fleet
 jobs:
@@ -29,13 +32,19 @@ jobs:
           GAMEVH_USER: ${{ secrets.GAMEVH_USER }}
           GAMEVH_PASS: ${{ secrets.GAMEVH_PASS }}
           SLOTS: ${{ github.event.inputs.slots }}
+          BET: ${{ github.event.inputs.bet }}
           FLEET_BASE: ${{ github.workspace }}/bot/fleet_data
         run: |
           set -e
           hours=${{ github.event.inputs.hours }}
-          nohup python3 bot/othello_bot.py --bet 8 --recreate > /tmp/othello.log 2>&1 &
+          case "$BET" in
+            3) ENT=300;; 5) ENT=1500;; 6) ENT=3000;; 7) ENT=6000;; 8) ENT=15000;; *) ENT=1500;;
+          esac
+          echo "chủ bàn: bet=$BET ($ENT xu), tài khoản=$GAMEVH_USER"
+          nohup python3 bot/othello_bot.py --bet "$BET" --recreate > /tmp/othello.log 2>&1 &
           sleep 10
-          timeout $((hours*3600)) python3 -u bot/fleet.py --slots "$SLOTS" --owner-log /tmp/othello.log || true
+          timeout $((hours*3600)) python3 -u bot/fleet.py --slots "$SLOTS" --owner-log /tmp/othello.log \
+            --direct --owner-name "$GAMEVH_USER" --transfer-min "$ENT" --stop-below "$ENT" || true
           echo "--- owner log tail ---"; tail -20 /tmp/othello.log || true
       - name: save state
         if: always()

@@ -361,6 +361,16 @@ class OthelloBot:
         self.token = int(m_tok.group(1))
         self.nick = m_nick.group(1) if m_nick else self.user
         self.game_id = "othello"
+        # chế độ GAMEVH: chặn phiên guest ẩn danh (login sai vẫn được cấp nick 'g...')
+        gv_user = os.environ.get("GAMEVH_USER", "").strip()
+        if gv_user:
+            if os.environ.get("GAMEVH_STRICT_NICK", "1") != "0":
+                if (self.nick or "").strip().lower() != gv_user.strip().lower():
+                    raise RuntimeError(
+                        f"phiên nick {self.nick!r} != tài khoản {gv_user!r} "
+                        f"(guest ẩn danh / sai tài khoản) — bỏ")
+            elif self.token < 0:
+                raise RuntimeError(f"token {self.token} < 0 — phiên guest ẩn danh — bỏ")
         cookies = s.cookies.get_dict()
         self.cookie_header = "; ".join(f"{k}={v}" for k, v in cookies.items())
         log(f"[http] login OK nick={self.nick} token={self.token}")

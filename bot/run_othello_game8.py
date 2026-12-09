@@ -15,6 +15,10 @@ Luồng:
      -> edax genmove -> PLAY(502, writeShort(pos)).
   4. Watchdog: WS chết -> restart; session hết hạn -> bridge lại.
 
+Chế độ GAMEVH (tài khoản có sẵn, không cần bridge): đặt env GAMEVH_USER + GAMEVH_PASS
+  -> login thẳng gamevh.net/login.jsp lấy JSESSIONID; login FAIL -> thoát (6),
+  hết xu (balance < entrance) -> thoát (4) để vòng ngoài xoay tài khoản.
+
 Dùng: python3 run_othello_game8.py [--bet 3] [--time 2000] [--runtime 0]
 """
 import argparse
@@ -235,7 +239,66 @@ def session_valid(path):
         return False
 
 
+def session_valid_strict(path, expect_user):
+    """Chế độ GAMEVH: session phải là phiên ĐĂNG NHẬP THẬT của expect_user.
+    Login sai mật khẩu, gamevh vẫn cấp phiên guest ẩn danh (nick 'g...', token âm)
+    nên phải đối chiếu nick. Tắt bằng GAMEVH_STRICT_NICK=0 (chỉ cần token > 0)."""
+    try:
+        import re as _re
+        import urllib.request as _u
+        import ssl as _ssl
+        from gamevh_access import install_dns_patch as _dns
+        _dns()
+        data = json.loads(Path(path).read_text())
+        jar = {c["name"]: c["value"] for c in data.get("cookies", [])}
+        if not jar.get("JSESSIONID"):
+            return False
+        req = _u.Request("https://gamevh.net/play/othello", headers={
+            "Cookie": "; ".join(f"{k}={v}" for k, v in jar.items()),
+            "User-Agent": "Mozilla/5.0",
+        })
+        ctx = _ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = _ssl.CERT_NONE
+        body = _u.urlopen(req, timeout=20, context=ctx).read().decode("utf-8", "replace")
+        m_tok = _re.search(r"var token\s*=\s*(-?\d+)", body)
+        m_nick = _re.search(r"currentPlayerNickName\s*=\s*'([^']*)'", body)
+        if not m_tok:
+            return False
+        if os.environ.get("GAMEVH_STRICT_NICK", "1") != "0":
+            if not m_nick or m_nick.group(1).strip().lower() != expect_user.strip().lower():
+                return False
+        else:
+            if int(m_tok.group(1)) <= 0:
+                return False
+        return True
+    except Exception as e:
+        log(f"[session-strict] kiểm tra lỗi: {e}")
+        return False
+
+
 def build_session(force=False):
+    gv_user = os.environ.get("GAMEVH_USER", "").strip()
+    gv_pass = os.environ.get("GAMEVH_PASS", "")
+    if gv_user:
+        # --- chế độ tài khoản gamevh trực tiếp (không cần bridge game8) ---
+        if not force and SESSION_FILE.exists() and session_valid_strict(SESSION_FILE, gv_user):
+            log(f"[session] dùng lại {SESSION_FILE.name} ({gv_user})")
+            return
+        from gamevh_access import login as gvh_login
+        for attempt in (1, 2):
+            log(f"[session] login gamevh trực tiếp: {gv_user} (lần {attempt})")
+            try:
+                gvh_login(gv_user, gv_pass, out_json=str(SESSION_FILE))
+            except Exception as e:
+                log(f"[session] login lỗi: {type(e).__name__}: {e}")
+            if SESSION_FILE.exists() and session_valid_strict(SESSION_FILE, gv_user):
+                log(f"[session] login gamevh OK — {SESSION_FILE.name}")
+                return
+            time.sleep(3)
+        log("[session] login gamevh FAIL (sai mật khẩu / banned?) — thoát (6)")
+        os._exit(6)
+    # --- bridge game8 (cách cũ, khi không có GAMEVH_USER) ---
     if not force and SESSION_FILE.exists() and session_valid(SESSION_FILE):
         log(f"[session] dùng lại {SESSION_FILE.name}")
         return
@@ -451,7 +514,14 @@ def main():
         except Exception as e:
             msg = f"{type(e).__name__}: {e}"
             log(f"[err] {msg}")
-            if any(k in str(e).lower() for k in ("token", "login", "session")):
+            low = str(e).lower()
+            if "entrance" in low and "balance" in low:
+                log("[balance] không đủ xu cho bàn — thoát (4) để xoay tài khoản")
+                os._exit(4)
+            if "create_rule" in low and any(k in low for k in ("money", "tiền", "tien", "xu", "chip", "balance")):
+                log("[balance] CREATE_RULE báo thiếu xu — thoát (4) để xoay tài khoản")
+                os._exit(4)
+            if any(k in low for k in ("token", "login", "session")):
                 try:
                     build_session(force=True)
                 except Exception as ee:

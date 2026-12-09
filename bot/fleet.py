@@ -3,14 +3,13 @@
 """fleet.py — giám sát N bot guest Othello.
 
 Mỗi slot (guest) có profile Chromium + session riêng -> 1 nick game8 riêng.
-Chu trình:
-  1. Farm ở bet thấp (bot game vào) tới --target xu.
-  2. Xếp hàng (flock /tmp/transfer.lock) vào bàn 15k của chủ (--join-log),
-     đứng im (idle) -> thua -> toàn bộ xu chảy về chủ.
-  3. Hết xu / chờ đối thủ > --no-opp giây / farm lỗi -> xoá profile, tạo nick mới.
-  4. Transfer lỗi -> farm tiếp (không mất xu).
+Hai chế độ:
+  --direct (mặc định của workflow): bridge nick game8 (2000 xu) -> vào thẳng bàn
+     chủ (--join-log) -> đứng im (idle) -> surrender ngay khi bắt đầu -> xu chảy
+     về chủ -> hết xu thì đổi nick. Không farm.
+  farm (không --direct): farm ở bet thấp tới --target xu rồi mới transfer.
 
-Chủ bàn chạy riêng: python3 othello_bot.py --bet 8 --recreate
+Chủ bàn chạy riêng: python3 othello_bot.py --bet 5 --recreate (1500 xu)
 """
 import argparse
 import os
@@ -72,6 +71,29 @@ def worker(i, a):
     caro_on = os.environ.get("CARO", "0") == "1"
     refresh_fail = 0
     while True:
+        if a.direct:
+            # nick game8 (2000 xu) -> vào thẳng bàn chủ -> surrender -> đổi nick
+            if not session.exists():
+                shutil.rmtree(profile, ignore_errors=True)
+                shutil.rmtree(login_prof, ignore_errors=True)
+            log(tag, "direct: bridge nick game8 -> bàn chủ (surrender) ...")
+            rc = run(["flock", "-w", "7200", "/tmp/transfer.lock",
+                      PY, "-u", str(runner),
+                      "--profile", str(profile), "--session", str(session),
+                      "--join-log", str(a.owner_log), "--idle",
+                      "--owner-name", str(a.owner_name),
+                      "--transfer-min", str(a.transfer_min),
+                      "--stop-below", str(a.stop_below),
+                      "--time", str(a.time), "--ethreads", str(a.ethreads)], ROOT)
+            log(tag, f"direct exit={rc} — đổi nick mới")
+            shutil.rmtree(profile, ignore_errors=True)
+            shutil.rmtree(login_prof, ignore_errors=True)
+            try:
+                session.unlink()
+            except FileNotFoundError:
+                pass
+            time.sleep(3)
+            continue
         if not session.exists():
             shutil.rmtree(profile, ignore_errors=True)
             shutil.rmtree(login_prof, ignore_errors=True)
@@ -149,6 +171,10 @@ def main():
                     help="tên chủ bàn để xác minh trước khi ngồi ('' = tắt)")
     ap.add_argument("--stagger", type=int, default=3,
                     help="giãn cách khởi động các slot (giây)")
+    ap.add_argument("--direct", action="store_true",
+                    help="guest game8 (2000 xu) vào thẳng bàn chủ surrender, không farm")
+    ap.add_argument("--transfer-min", type=int, default=1500,
+                    help="số dư tối thiểu để vào bàn chủ (= entrance bàn chủ)")
     ap.add_argument("--caro-bet", type=int, default=4,
                     help="betAmtId caro (4 = 400 xu)")
     ap.add_argument("--caro-target", type=int, default=6000,
