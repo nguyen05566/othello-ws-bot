@@ -69,6 +69,19 @@ GAMEVH_USER=... GAMEVH_PASS=... ./run_fleet.sh
 
 Chủ bàn `--recreate`: tạo bàn mới sau mỗi ván; WS bị server ngắt thì tự reconnect.
 
+## Chế độ DIRECT — guest game8 vào thẳng bàn chủ surrender
+
+Workflow `othello-fleet` (input `bet`, mặc định **5 = 1500 xu**):
+
+- **Chủ bàn**: tài khoản gamevh (secret `GAMEVH_USER`/`GAMEVH_PASS`) tạo bàn othello
+  mức `bet` rồi ngồi chờ (`othello_bot.py --bet N --recreate`).
+- **Guest**: mỗi vòng bridge 1 nick game8 mới (2000 xu) -> vào thẳng bàn chủ
+  (`fleet.py --direct --owner-name <user> --transfer-min <entrance> --stop-below <entrance>`)
+  -> đứng im, surrender ngay khi ván bắt đầu -> ~1440 xu chảy về chủ -> hết xu thì đổi nick.
+- Guest xác minh đúng bàn của chủ (`--owner-name`) trước khi ngồi, tránh mất xu nhầm bàn.
+
+Bỏ `--direct` nếu muốn chế độ farm cũ (farm 300 xu tới 16k rồi transfer).
+
 ## Chạy 24/7 trên VPS
 
 ```bash
