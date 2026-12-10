@@ -94,7 +94,13 @@ def storage_host(host_id, a, host_user, host_pass):
         log(tag, f"guest slot {slot} pid={p.pid}")
 
     # Host bot: nhận xu từ guests (join-log trên guest logs của mình)
-    env = dict(os.environ, GAMEVH_USER=host_user, GAMEVH_PASS=host_pass)
+    # Không kế thừa tài khoản main: nếu session host hỏng, bot host sẽ
+    # login bằng GAMEVH_USER/PASS của main và đá session main.
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GAMEVH_USER", "GAMEVH_PASS")}
+    if host_user:
+        env["GAMEVH_USER"] = host_user
+        env["GAMEVH_PASS"] = host_pass
     host_cmd = [PY, "-u", str(ROOT / "checkers_bot.py"),
                 "--bet", str(a.bet), "--idle-delay", str(a.idle_delay),
                 "--join-log", str(host_dir / "guest*.log"),
@@ -163,9 +169,9 @@ def main():
                     help="ngưỡng xu host trữ để tạo bàn lớn (25000 = bet 8)")
     ap.add_argument("--main-user", default=os.environ.get("GAMEVH_USER", "javjp607"))
     ap.add_argument("--main-pass", default=os.environ.get("GAMEVH_PASS", "nhat123456"))
-    ap.add_argument("--host-user", default=os.environ.get("HOST_USER", "javjp607"),
-                    help="tài khoản host trữ (mặc định javjp607 cho test; thật cần 10 tài khoản riêng)")
-    ap.add_argument("--host-pass", default=os.environ.get("HOST_PASS", "nhat123456"))
+    ap.add_argument("--host-user", default=os.environ.get("HOST_USER", ""),
+                    help="tài khoản host trữ (mỗi host 1 nick riêng; rỗng = chỉ dùng session bridge)")
+    ap.add_argument("--host-pass", default=os.environ.get("HOST_PASS", ""))
     ap.add_argument("--base", default=os.environ.get("FLEET_BASE", "/tmp/checkers_fleet10"))
     a = ap.parse_args()
     Path(a.base).mkdir(parents=True, exist_ok=True)

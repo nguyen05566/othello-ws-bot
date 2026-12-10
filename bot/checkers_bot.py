@@ -196,6 +196,21 @@ class CheckersBot:
         cookies = s.cookies.get_dict()
         self.cookie_header = "; ".join(f"{k}={v}" for k, v in cookies.items())
         log(f"[http] login OK nick={self.nick} token={self.token}")
+        # Ghi đè session file bằng cookie mới: JSESSIONID có thể xoay sau login,
+        # nếu không lưu lại thì nick sẽ "mất tích" ở lần chạy sau.
+        if self.session_file:
+            try:
+                data = {"nick": self.nick, "saved_at": time.time(),
+                        "cookies": [{"name": c.name, "value": c.value,
+                                     "domain": c.domain, "path": c.path}
+                                    for c in s.cookies],
+                        "cookies_dict": cookies}
+                os.makedirs(os.path.dirname(os.path.abspath(self.session_file)), exist_ok=True)
+                with open(self.session_file, "w") as f:
+                    json.dump(data, f, indent=1)
+                log(f"[http] đã lưu session {self.session_file}")
+            except Exception as e:
+                log(f"[http] lưu session lỗi: {e}")
 
     def ws_connect(self):
         self.ws = WS("gamevh.net", "/ws/gameServer", self.cookie_header)
