@@ -107,21 +107,21 @@ typedef union {
 
 /* The driver handle type */
 typedef struct egdb_driver {
-	int (__cdecl *lookup)(struct egdb_driver *handle, EGDB_BITBOARD *position, int color, int cl);
-	void (__cdecl *reset_stats)(struct egdb_driver *handle);
-	EGDB_STATS *(__cdecl *get_stats)(struct egdb_driver *handle);
-	int (__cdecl *verify)(struct egdb_driver *handle);
-	int (__cdecl *close)(struct egdb_driver *handle);
+	int ( *lookup)(struct egdb_driver *handle, EGDB_BITBOARD *position, int color, int cl);
+	void ( *reset_stats)(struct egdb_driver *handle);
+	EGDB_STATS *( *get_stats)(struct egdb_driver *handle);
+	int ( *verify)(struct egdb_driver *handle);
+	int ( *close)(struct egdb_driver *handle);
 	void *internal_data;
 } EGDB_DRIVER;
 
 
 /* Open an endgame database driver. */
-EGDB_API EGDB_DRIVER *__cdecl egdb_open(EGDB_BITBOARD_TYPE bitboard_type,
+EGDB_API EGDB_DRIVER * egdb_open(EGDB_BITBOARD_TYPE bitboard_type,
 								int pieces, 
 								int cache_mb,
 								const char *directory,
-								void (__cdecl *msg_fn)(char *));
+								void ( *msg_fn)(char *));
 
 /*
  * Identify which type of database is present, and the maximum number of pieces
@@ -131,7 +131,7 @@ EGDB_API EGDB_DRIVER *__cdecl egdb_open(EGDB_BITBOARD_TYPE bitboard_type,
  * The return value is non-zero if no database is found.  In this case the values
  * for egdb_type and max_pieces are undefined on return.
  */
-EGDB_API int __cdecl egdb_identify(const char *directory, EGDB_TYPE *egdb_type, int *max_pieces);
+EGDB_API int  egdb_identify(const char *directory, EGDB_TYPE *egdb_type, int *max_pieces);
 
 EGDB_API extern unsigned int egdb_version;
 
