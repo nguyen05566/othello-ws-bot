@@ -1,7 +1,5 @@
 name: smoke-fix
 on:
-  push:
-    branches: [fix/session-persistence]
   workflow_dispatch:
     inputs:
       minutes:

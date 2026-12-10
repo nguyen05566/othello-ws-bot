@@ -168,7 +168,7 @@ def main():
     ap.add_argument("--threshold", type=int, default=25000,
                     help="ngưỡng xu host trữ để tạo bàn lớn (25000 = bet 8)")
     ap.add_argument("--main-user", default=os.environ.get("GAMEVH_USER", "javjp607"))
-    ap.add_argument("--main-pass", default=os.environ.get("GAMEVH_PASS", "nhat123456"))
+    ap.add_argument("--main-pass", default=os.environ.get("GAMEVH_PASS", ""))
     ap.add_argument("--host-user", default=os.environ.get("HOST_USER", ""),
                     help="tài khoản host trữ (mỗi host 1 nick riêng; rỗng = chỉ dùng session bridge)")
     ap.add_argument("--host-pass", default=os.environ.get("HOST_PASS", ""))

@@ -182,6 +182,8 @@ class CheckersBot:
                               path=c.get("path", "/"))
             log(f"[http] dùng session file {self.session_file} (nick={data.get('nick', '?')})")
         else:
+            if not self.user or not self.password:
+                raise RuntimeError("thiếu GAMEVH_USER/GAMEVH_PASS (không có session file)")
             s, _ = login(self.user, self.password,
                          os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                       "gamevh_session.json"))
@@ -739,8 +741,8 @@ def main():
                     help="join-log: chỉ vào bàn có entrance >= mức này (vd 25000 cho main javjp607)")
     a = ap.parse_args()
 
-    user = a.user or os.environ.get("GAMEVH_USER", "javjp607")
-    pwd = a.password or os.environ.get("GAMEVH_PASS", "nhat123456")
+    user = a.user or os.environ.get("GAMEVH_USER", "")
+    pwd = a.password or os.environ.get("GAMEVH_PASS", "")
 
     engine = None
     try:
