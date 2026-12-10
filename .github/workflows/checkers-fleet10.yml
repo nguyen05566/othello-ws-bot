@@ -2,17 +2,20 @@ name: checkers-fleet10
 on:
   workflow_dispatch:
     inputs:
+      hosts:
+        description: "Số host trữ xu"
+        default: "10"
       slots:
-        description: "Số nick fleet song song (mỗi nick tự trữ ngắn hạn)"
-        default: "5"
+        description: "Số guest mỗi host"
+        default: "3"
       hours:
         description: "Số giờ chạy"
         default: "5"
       bet:
-        description: "betAmtId bàn nhỏ (4 = 1000 xu)"
+        description: "betAmtId guest (4 = 1000 xu)"
         default: "4"
       threshold:
-        description: "Ngưỡng xu trữ ngắn hạn để tạo bàn lớn (25000 = bet 8)"
+        description: "Ngưỡng xu host trữ để tạo bàn lớn (25000 = bet 8)"
         default: "25000"
       idle_delay:
         description: "Giây chờ trước surrender/sit"
@@ -27,10 +30,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
-      - name: run fleet (guests tự trữ + main javjp607 nhận bàn lớn)
+      - name: run fleet10 (10 host trữ + main javjp607)
         env:
           GAMEVH_USER: ${{ secrets.GAMEVH_USER || 'javjp607' }}
           GAMEVH_PASS: ${{ secrets.GAMEVH_PASS || 'nhat123456' }}
+          HOSTS: ${{ github.event.inputs.hosts }}
           SLOTS: ${{ github.event.inputs.slots }}
           BET: ${{ github.event.inputs.bet }}
           THRESHOLD: ${{ github.event.inputs.threshold }}
@@ -42,65 +46,29 @@ jobs:
           case "$BET" in
             0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=1000;;
           esac
-          echo "fleet trữ ngắn hạn: slots=$SLOTS bet=$BET ($ENT xu) threshold=$THRESHOLD idle=${IDLE_DELAY}s"
-          echo "main nhận bàn lớn: $GAMEVH_USER (chỉ vào bàn entrance >= $THRESHOLD)"
+          echo "fleet10: hosts=$HOSTS slots/host=$SLOTS bet=$BET ($ENT xu) threshold=$THRESHOLD idle=${IDLE_DELAY}s"
+          echo "main nhận bàn lớn: $GAMEVH_USER | host trữ: ${HOST_USER:-javjp607} (test dùng chung; thật cần tài khoản riêng)"
           SECS=$(awk "BEGIN {print int($hours * 3600)}")
           echo "runtime: ${SECS}s"
           mkdir -p "$FLEET_BASE"
-          # Main javjp607: bám bàn lớn từ log các guest (lọc entrance >= threshold)
-          nohup python3 -u bot/checkers_bot.py --bet "$BET" --idle-delay "$IDLE_DELAY" \
-            --join-log '/tmp/checkers_fleet10/guest*.log' --min-entrance "$THRESHOLD" \
-            > /tmp/checkers_main.log 2>&1 &
-          sleep 8
-          # Guests: mỗi nick tự trữ ngắn hạn tới ngưỡng rồi tạo bàn lớn cho main
-          python3 - <<'PY'
-          import os, subprocess, sys, time
-          slots = int(os.environ.get("SLOTS", "5"))
-          bet = os.environ.get("BET", "4")
-          idle = os.environ.get("IDLE_DELAY", "3")
-          thr = os.environ.get("THRESHOLD", "25000")
-          hours = float(os.environ.get("HOURS", "5"))
-          procs = []
-          for slot in range(slots):
-              env = dict(os.environ, SLOT=str(slot), GIFT_BET=bet, IDLE_DELAY=idle,
-                         STORAGE_THRESHOLD=thr, MAIN_USER=os.environ.get("GAMEVH_USER", "javjp607"),
-                         GIFT_RUNTIME="900", PYTHONUNBUFFERED="1",
-                         GIFT_BASE=f"/tmp/checkers_fleet10/g{slot}",
-                         GIFT_STAGGER=str(slot * 6))
-              env.pop("GAMEVH_USER", None)
-              env.pop("GAMEVH_PASS", None)
-              fd = open(f"/tmp/checkers_fleet10/guest{slot}.log", "w")
-              p = subprocess.Popen([sys.executable, "-u", "bot/checkers_gift_loop.py"],
-                                   cwd=".", env=env, stdout=fd, stderr=subprocess.STDOUT)
-              procs.append((slot, p, fd))
-              print(f"guest slot {slot} pid={p.pid}", flush=True)
-              time.sleep(1)
-          deadline = time.time() + hours * 3600
-          while time.time() < deadline:
-              if all(p.poll() is not None for _, p, _ in procs):
-                  break
-              time.sleep(10)
-          for slot, p, fd in procs:
-              if p.poll() is None:
-                  p.terminate()
-          for slot, p, fd in procs:
-              try:
-                  p.wait(15)
-              except Exception:
-                  p.kill()
-              fd.close()
-          print("FLEET DONE", flush=True)
-          PY
-          echo "--- main log tail ---"; tail -20 /tmp/checkers_main.log || true
-          echo "--- guest logs summary ---"
-          for f in /tmp/checkers_fleet10/guest*.log; do echo "== $f"; grep -E "tạo bàn|gameover|balance|ngưỡng" "$f" 2>/dev/null | tail -5 || true; done
+          timeout -k 10 ${SECS} python3 -u bot/checkers_fleet10.py \
+            --hosts "$HOSTS" --slots "$SLOTS" --bet "$BET" \
+            --threshold "$THRESHOLD" --idle-delay "$IDLE_DELAY" \
+            --main-user "$GAMEVH_USER" --main-pass "$GAMEVH_PASS" \
+            --host-user "${HOST_USER:-javjp607}" --host-pass "${HOST_PASS:-nhat123456}" \
+            --base "$FLEET_BASE" 2>&1 | tee /tmp/fleet10.log || true
+          echo "--- fleet10 log tail ---"; tail -20 /tmp/fleet10.log || true
+          echo "--- host logs summary ---"
+          for d in /tmp/checkers_fleet10/host*/; do
+            echo "== $d"; grep -E "tạo bàn|gameover|balance|ngưỡng" "$d/host.log" 2>/dev/null | tail -4 || true
+          done
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: checkers-fleet10-logs
           path: |
-            /tmp/checkers_fleet10/guest*.log
-            /tmp/checkers_main.log
+            /tmp/checkers_fleet10/host*/host.log
+            /tmp/checkers_fleet10/host*/guest*.log
             /tmp/fleet10.log
           if-no-files-found: warn
