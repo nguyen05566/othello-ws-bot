@@ -585,11 +585,16 @@ class CheckersBot:
         if self.join_log:
             # Host mode: bám bàn mới nhất từ log guest, vào nhận xu
             import re as _re
+            import glob as _glob
             while not self.stop_flag:
-                try:
-                    txt = open(self.join_log, errors="ignore").read()
-                except OSError:
-                    txt = ""
+                txt = ""
+                # join_log có thể là 1 file hoặc pattern glob (vd /tmp/checkers_gift_*.log)
+                paths = _glob.glob(self.join_log) if any(ch in self.join_log for ch in "*?[") else [self.join_log]
+                for _p in paths:
+                    try:
+                        txt += open(_p, errors="ignore").read() + "\n"
+                    except OSError:
+                        pass
                 ids = _re.findall(r"tạo bàn id=(\d+)", txt)
                 if not ids:
                     time.sleep(2)
