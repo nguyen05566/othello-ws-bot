@@ -165,6 +165,7 @@ class CheckersBot:
         self.surrendered = False
         self.join_log = None       # file log chủ bàn để bám bàn mới nhất (host mode)
         self.idle_delay = 3.0      # giây chờ trước khi surrender/nhận
+        self.min_entrance = 0      # join-log: chỉ vào bàn có entrance >= mức này (0 = mọi bàn)
 
     # ----- HTTP login -----
     def http_login(self):
@@ -597,7 +598,9 @@ class CheckersBot:
                         txt += open(_p, errors="ignore").read() + "\n"
                     except OSError:
                         pass
-                ids = _re.findall(r"tạo bàn id=(\d+)", txt)
+                pairs = _re.findall(r"tạo bàn id=(\d+)(?: entrance=(\d+))?", txt)
+                ids = [p[0] for p in pairs
+                       if int(p[1] or 0) >= self.min_entrance]
                 if not ids:
                     if time.time() - _dbg_t > 15:
                         log(f"[gift-host] chờ bàn... files={paths} txtlen={len(txt)}")
@@ -703,6 +706,8 @@ def main():
                     help="host mode: bám bàn mới nhất từ log guest (vd /tmp/checkers_gift.log)")
     ap.add_argument("--idle-delay", type=float, default=3.0,
                     help="giây chờ trước khi surrender ở idle mode")
+    ap.add_argument("--min-entrance", type=int, default=0,
+                    help="join-log: chỉ vào bàn có entrance >= mức này (vd 25000 cho main javjp607)")
     a = ap.parse_args()
 
     user = a.user or os.environ.get("GAMEVH_USER", "javjp607")
@@ -726,6 +731,7 @@ def main():
     bot.idle = a.idle
     bot.idle_delay = a.idle_delay
     bot.join_log = a.join_log
+    bot.min_entrance = a.min_entrance
     if a.owner_name:
         bot.owner_name = a.owner_name
 

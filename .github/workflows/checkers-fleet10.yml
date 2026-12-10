@@ -1,0 +1,70 @@
+name: checkers-fleet10
+on:
+  workflow_dispatch:
+    inputs:
+      hosts:
+        description: "Số host trữ xu"
+        default: "10"
+      slots:
+        description: "Số guest mỗi host"
+        default: "3"
+      hours:
+        description: "Số giờ chạy"
+        default: "5"
+      bet:
+        description: "betAmtId guest (4 = 1000 xu)"
+        default: "4"
+      threshold:
+        description: "Ngưỡng xu host trữ để tạo bàn lớn (25000 = bet 8)"
+        default: "25000"
+      idle_delay:
+        description: "Giây chờ trước surrender/sit"
+        default: "3"
+concurrency: checkers-fleet10
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: run fleet10 (10 host trữ + main javjp607)
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER || 'javjp607' }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS || 'nhat123456' }}
+          HOSTS: ${{ github.event.inputs.hosts }}
+          SLOTS: ${{ github.event.inputs.slots }}
+          BET: ${{ github.event.inputs.bet }}
+          THRESHOLD: ${{ github.event.inputs.threshold }}
+          IDLE_DELAY: ${{ github.event.inputs.idle_delay }}
+          FLEET_BASE: /tmp/checkers_fleet10
+        run: |
+          set -e
+          hours=${{ github.event.inputs.hours }}
+          case "$BET" in
+            0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=1000;;
+          esac
+          echo "fleet10: hosts=$HOSTS slots/host=$SLOTS bet=$BET ($ENT xu) threshold=$THRESHOLD idle=${IDLE_DELAY}s"
+          echo "main (nhận xu lớn): $GAMEVH_USER | host trữ: $HOST_USER (mặc định javjp607 cho test)"
+          SECS=$(awk "BEGIN {print int($hours * 3600)}")
+          echo "runtime: ${SECS}s"
+          timeout -k 10 ${SECS} python3 -u bot/checkers_fleet10.py \
+            --hosts "$HOSTS" --slots "$SLOTS" --bet "$BET" \
+            --threshold "$THRESHOLD" --idle-delay "$IDLE_DELAY" \
+            --main-user "$GAMEVH_USER" --main-pass "$GAMEVH_PASS" \
+            --host-user "${HOST_USER:-javjp607}" --host-pass "${HOST_PASS:-nhat123456}" \
+            --base "$FLEET_BASE" 2>&1 | tee /tmp/fleet10.log || true
+          echo "--- fleet10 log tail ---"; tail -20 /tmp/fleet10.log || true
+          echo "--- host logs summary ---"
+          for d in /tmp/checkers_fleet10/host*/; do
+            echo "== $d"; grep -E "tạo bàn|gameover|balance" "$d/host.log" 2>/dev/null | tail -4 || true
+          done
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkers-fleet10-logs
+          path: /tmp/checkers_fleet10/
+          if-no-files-found: warn
