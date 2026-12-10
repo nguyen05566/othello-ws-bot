@@ -46,6 +46,7 @@ jobs:
           echo "main nhận bàn lớn: $GAMEVH_USER (chỉ vào bàn entrance >= $THRESHOLD)"
           SECS=$(awk "BEGIN {print int($hours * 3600)}")
           echo "runtime: ${SECS}s"
+          mkdir -p "$FLEET_BASE"
           # Main javjp607: bám bàn lớn từ log các guest (lọc entrance >= threshold)
           nohup python3 -u bot/checkers_bot.py --bet "$BET" --idle-delay "$IDLE_DELAY" \
             --join-log '/tmp/checkers_fleet10/guest*.log' --min-entrance "$THRESHOLD" \
