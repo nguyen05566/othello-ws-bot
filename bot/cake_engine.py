@@ -40,26 +40,38 @@ def rc_to_gv(row, col):
     return row * 4 + i
 
 
-def gv_to_pdn(sid):
-    """GameVH sid -> PDN 1..32 (chuẩn Mỹ)."""
+def gv_to_pdn(sid, white_in_bottom=True):
+    """GameVH sid -> PDN 1..32 (chuẩn Mỹ, nhìn từ phía đen).
+
+    white_in_bottom=True (bot slot 0, trắng): hàng j=0 gần trắng nhất.
+      PDN hàng gần đen nhất (j=7) = 1..4. Trong hàng, PDN tăng theo col
+      GIẢM dần trên màn hình (góc nhìn đen đối diện) -> đảo thứ tự cột.
+    white_in_bottom=False (bot slot 1, đen): hàng j=0 gần đen nhất.
+      PDN hàng gần đen nhất (j=0) = 1..4, tăng theo col tăng dần.
+    """
     j, col = gv_to_rc(sid)
-    # thứ tự ô tối trong hàng theo col tăng dần
     dark_cols = [c for c in range(8) if ((j + c) & 1) == 0]
     k = dark_cols.index(col)
-    return (7 - j) * 4 + k + 1
+    if white_in_bottom:
+        return (7 - j) * 4 + (3 - k) + 1
+    return j * 4 + k + 1
 
 
-def pdn_to_gv(pdn):
-    """PDN 1..32 -> GameVH sid."""
+def pdn_to_gv(pdn, white_in_bottom=True):
+    """PDN 1..32 -> GameVH sid (ngược của gv_to_pdn)."""
     n = pdn - 1
-    j = 7 - (n // 4)
-    k = n % 4
+    if white_in_bottom:
+        j = 7 - (n // 4)
+        k = 3 - (n % 4)
+    else:
+        j = n // 4
+        k = n % 4
     dark_cols = [c for c in range(8) if ((j + c) & 1) == 0]
     col = dark_cols[k]
     return rc_to_gv(j, col)
 
 
-def board_to_bitboards(cells):
+def board_to_bitboards(cells, white_in_bottom=True):
     """cells: list[32] giá trị GameVH -> (bm, bk, wm, wk) Cake bitboards (int).
 
     Cake bit index: dùng SquareToBit(pdn) từ cake_misc.c.
@@ -68,7 +80,7 @@ def board_to_bitboards(cells):
     for sid, v in enumerate(cells):
         if v == EMPTY:
             continue
-        pdn = gv_to_pdn(sid)
+        pdn = gv_to_pdn(sid, white_in_bottom)
         bit = 1 << pdn_to_bit(pdn)
         if v == B_MAN:
             bm |= bit
@@ -112,13 +124,14 @@ class CakeEngine:
         self.lock = threading.Lock()
         self.ok = self.binary is not None
 
-    def best_move(self, cells, my_color):
+    def best_move(self, cells, my_color, white_in_bottom=True):
         """cells: list[32] GameVH values; my_color: 'w'/'b' (hoặc 1/2).
+        white_in_bottom: True nếu bot cầm trắng (slot 0) — ảnh hưởng mirror cột.
         Trả (from_sid, to_sid) GameVH hoặc None."""
         if not self.ok:
             return None
         with self.lock:
-            bm, bk, wm, wk = board_to_bitboards(cells)
+            bm, bk, wm, wk = board_to_bitboards(cells, white_in_bottom)
             color_c = 'W' if my_color in ('w', 'W', 1) else 'B'
             inp = f"{color_c} {self.depth} {self.time_ms} {bm} {bk} {wm} {wk}\n"
             try:
@@ -142,7 +155,7 @@ class CakeEngine:
                         to_pdn = int(parts[-1])
                     except ValueError:
                         return None
-                    return (pdn_to_gv(from_pdn), pdn_to_gv(to_pdn))
+                    return (pdn_to_gv(from_pdn, white_in_bottom), pdn_to_gv(to_pdn, white_in_bottom))
             return None
 
 

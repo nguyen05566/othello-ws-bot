@@ -519,7 +519,7 @@ class CheckersBot:
                 continue
             chosen = None
             if self.engine is not None:
-                mv = self.engine.best_move(list(self.board), color)
+                mv = self.engine.best_move(list(self.board), color, white_in_bottom=(self.my_slot == 0))
                 if mv:
                     # validate với luật
                     for path in moves:
