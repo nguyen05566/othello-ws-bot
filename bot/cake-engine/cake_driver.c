@@ -65,14 +65,14 @@ int main(void) {
     initcake(str);
 
     POSITION p;
-    p.bm = (int32)bm; p.bk = (int32)bk;
-    p.wm = (int32)wm; p.wk = (int32)wk;
+    p.bm = (uint32_t)bm; p.bk = (uint32_t)bk;
+    p.wm = (uint32_t)wm; p.wk = (uint32_t)wk;
     p.color = (color_c == 'W' || color_c == 'w') ? WHITE : BLACK;
 
     int playnow = 0;
     char outstr[1024] = "";
     double maxtime = timems / 1000.0;
-    int32 maxnodes = 100000000;
+    uint32_t maxnodes = 100000000;
     cake_getmove(&si, &p, 0, maxtime, depth, maxnodes, outstr, &playnow, 0, 1);
 
     // Rebuild movelist to find the best move's resulting position

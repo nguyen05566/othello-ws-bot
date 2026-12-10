@@ -13,24 +13,24 @@
 // prototypes for all functions in cakepp.c
 void absolutehashkey(POSITION *p, HASH *hash);
 int allscoresearch(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int d, MOVE *best);
-int cake_getmove(SEARCHINFO *si, POSITION *p, int how,double maxtime, int depthtosearch,int32 maxnodes, char str[1024], int *playnow, int logging,int reset);
+int cake_getmove(SEARCHINFO *si, POSITION *p, int how,double maxtime, int depthtosearch,uint32_t maxnodes, char str[1024], int *playnow, int logging,int reset);
 void countmaterial(POSITION *p, MATERIALCOUNT *m);
 static int firstnegamax(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int d, int alpha, int beta, MOVE *best);
 static void getpv(SEARCHINFO *si, POSITION *p, char *str);
-int hashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, int32 *bestindex, int color, int *ispvnode);
+int hashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, uint32_t *bestindex, int color, int *ispvnode);
 int hashreallocate(int MB);
-void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOVE *best, int32 bestindex);
+void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOVE *best, uint32_t bestindex);
 static void initboard(void);
 int initcake(char str[1024]);
 int initxors_only();
-int LSB(int32 x);
+int LSB(uint32_t x);
 static int mtdf(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int firstguess,int depth, MOVE *best);
-static int negamax(SEARCHINFO *si, POSITION *p,int depth, int alpha, int32 *bestproto, 
+static int negamax(SEARCHINFO *si, POSITION *p,int depth, int alpha, uint32_t *bestproto, 
 				   unsigned int *bestmoveindex, int truncationdepth, int truncationdepth2,int iid);
 int perft(SEARCHINFO *si, POSITION *p, int depth);
 int perftrec(SEARCHINFO *si, POSITION *p, int depth);
 int	prune(int v1, POSITION *p, int delta, int d, int *truncationdepth, int *truncationdepth2);
-int pvhashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, int32 *forcefirst, int color, int *ispvnode);
+int pvhashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, uint32_t *forcefirst, int color, int *ispvnode);
 
 int selfstalemate(POSITION *p);
 int testcapture(POSITION *p);

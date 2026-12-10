@@ -19,7 +19,7 @@
 /* function prototypes */
 #include "cakepp.h"
 
-int bookhtposition_to_hashkey(POSITION *p, int32 *key, int32 *lock, int color);
+int bookhtposition_to_hashkey(POSITION *p, uint32_t *key, uint32_t *lock, int color);
 
 
 BOOKHT_ENTRY *bookhashtable;
@@ -28,7 +28,7 @@ BOOKHT_ENTRY *spa;
 int initbookht(void)
 	{
 	int i=0,j;
-	int32 lock, key;
+	uint32_t lock, key;
 	FILE *fp;
 	SPA_POSITION spapos;
 	BOOKHT_ENTRY spaentry;
@@ -117,7 +117,7 @@ int initbookht(void)
 	return 1;
 	}
 
-int bookht_lookup(int32 key, int32 lock, int *eval, int color)
+int bookht_lookup(uint32_t key, uint32_t lock, int *eval, int color)
 	{
 	int index;
 	int i;
@@ -135,11 +135,11 @@ int bookht_lookup(int32 key, int32 lock, int *eval, int color)
 	return 0;
 	}
 
-int bookhtposition_to_hashkey(POSITION *p, int32 *key, int32 *lock, int color)
+int bookhtposition_to_hashkey(POSITION *p, uint32_t *key, uint32_t *lock, int color)
 	{
-//	int32 x;
-	int32 lkey = 0,llock = 0;
-	extern int32 Gkey, Glock; // from cakepp.c
+//	uint32_t x;
+	uint32_t lkey = 0,llock = 0;
+	extern uint32_t Gkey, Glock; // from cakepp.c
 
 	absolutehashkey(p);
 	//printf("\nkey, lock: %i %i",Gkey, Glock);

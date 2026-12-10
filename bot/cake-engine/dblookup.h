@@ -45,8 +45,8 @@
 int db_init(int suggestedMB, char str[256], FILE *logfile);
 int db_exit(void);
 int dblookup(POSITION *p,int cl, MATERIALCOUNT * matcount);
-int revert(int32 n);
+int revert(uint32_t n);
 int db_getcachesize(void);
 void db_infostring(char *str);
-int LSB(int32 x);
-int MSB(int32 x);
+int LSB(uint32_t x);
+int MSB(uint32_t x);

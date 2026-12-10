@@ -164,17 +164,17 @@
 
 
 
-typedef int64_t int64;
-#define int32 unsigned int
+typedef int64_t uint64_t;
+#define uint32_t unsigned int
 //#define bitcount(a) __popcnt((a))
 
 
 typedef struct 
 	{
-	int32 bm;
-	int32 bk;
-	int32 wm;
-	int32 wk;
+	uint32_t bm;
+	uint32_t bk;
+	uint32_t wm;
+	uint32_t wk;
 	int color;
 	} POSITION;
 
@@ -209,7 +209,7 @@ typedef struct compresseddatabase
 	} cprsubdb;
 
 
-static int64 getdatabasesize(int bm, int bk, int wm, int wk, int bmrank, int wmrank);
+static uint64_t getdatabasesize(int bm, int bk, int wm, int wk, int bmrank, int wmrank);
 static int choose(int n, int k);
 //static int LSB(unsigned int x);
 //static int MSB(unsigned int  x);
@@ -247,7 +247,7 @@ static const int skip[SKIPS]={5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,2
 static int runlength[256]; // holds the run length for every byte
 static int value[256];		// holds the value for every byte
 static int bicoef[33][33]; // binomial coefficients
-static int32 revword[65536];
+static uint32_t revword[65536];
 static int maxblockid = 0;  // maximal unique block id, set by initlookup after checking what files are here
 
 #define MAXFP 50
@@ -282,14 +282,14 @@ int dblookup(POSITION *q, int cl, MATERIALCOUNT *matcount)
 	// finally, it reads and decompresses that block to find the value of the
 	// position.
 	
-	int32 index;
+	uint32_t index;
 	int bm, bk, wm, wk, bmrank=0, wmrank=0;
 	
 	// next 4 lines for inlined version
 	int i;
-	int32 x,y;
-	int32 bmindex=0,bkindex=0,wmindex=0,wkindex=0;
-	int32 bmrange=1, wmrange=1, bkrange=1;
+	uint32_t x,y;
+	uint32_t bmindex=0,bkindex=0,wmindex=0,wkindex=0;
+	uint32_t bmrange=1, wmrange=1, bkrange=1;
 	int blocknumber;	
 	int uniqueblockid;
 	int reverse = 0;
@@ -729,11 +729,11 @@ int dblookup(POSITION *q, int cl, MATERIALCOUNT *matcount)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // initialization stuff below
 	
-int64 getdatabasesize(int bm, int bk, int wm, int wk, int bmrank, int wmrank)
+uint64_t getdatabasesize(int bm, int bk, int wm, int wk, int bmrank, int wmrank)
 	{
 	// returns the range of database indices for this database.
 	// needs binomial coefficients in the array bicoef[][] = choose from n, k
-	int64 dbsize = 1;
+	uint64_t dbsize = 1;
 
 	// number of bm configurations:
 	// there are bm black men subject to the constraint that one of them is on 
@@ -762,7 +762,7 @@ int64 getdatabasesize(int bm, int bk, int wm, int wk, int bmrank, int wmrank)
 
 //------------------------------------------------------------------
 
-int revert(int32 n)
+int revert(uint32_t n)
 	// reverses a 4-byte integer
 	// needed to reverse positions
 	{

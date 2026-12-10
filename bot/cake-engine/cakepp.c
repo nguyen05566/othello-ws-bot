@@ -72,7 +72,7 @@ static int ispromote[MAXDEPTH];		// tells whether move at realdepth was a promot
 static SPA_ENTRY *spatable;
 #endif
 static int cakeisinit = 0;			// is set to 1 after cake is initialized, i.e. initcake has been called
-static int32 hashxors[2][4][32];			// this is initialized to constant hashxors stored in the code.
+static uint32_t hashxors[2][4][32];			// this is initialized to constant hashxors stored in the code.
 static int  norefresh;
 
 //int globalhashkey; 
@@ -697,7 +697,7 @@ int analyze(POSITION *p, int color, int how, int depth, double searchtime, int *
 
 
 int cake_getmove(SEARCHINFO *si, POSITION *p, int how,double maximaltime,
-					  int depthtosearch, int32 maxnodes,
+					  int depthtosearch, uint32_t maxnodes,
 					  char str[1024], int *playnow, int log, int info)
 	{
 
@@ -768,8 +768,8 @@ int cake_getmove(SEARCHINFO *si, POSITION *p, int how,double maximaltime,
 
 	static POSITION lastsearchpos; 
 	static int newgamestarts = 0; 
-	int32 difference = 0; 
-	int32 identical = 0; 
+	uint32_t difference = 0; 
+	uint32_t identical = 0; 
 	int irreversible = 0; 
 	int matescores = 0; 
 
@@ -1514,8 +1514,8 @@ int firstnegamax(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int d, in
 	MOVE ml2[MAXMOVES];		
 	MATERIALCOUNT Lmatcount;
 	int Lalpha=alpha;
-	int32 forcefirst=0;
-	int32 Lkiller=0;
+	uint32_t forcefirst=0;
+	uint32_t Lkiller=0;
 	MOVE tmpmove;
 	int refnodes[MAXMOVES];		/* number of nodes searched to refute a move; used to order move list */
 	int statvalues[MAXMOVES];	
@@ -1689,7 +1689,7 @@ int qsearch(SEARCHINFO* si, POSITION* p, int alpha, int beta, int qsdepth)
 	// if we find any move with value >= beta we can return immediately.
 	int i, n, value;
 	int maxvalue = -MATE;
-	int32 Lkiller = 0;
+	uint32_t Lkiller = 0;
 	HASH h;
 
 	MOVE movelist[MAXMOVES];
@@ -1878,7 +1878,7 @@ int csearch(SEARCHINFO *si, POSITION *p, int alpha, int beta)
 	// it expects to get only positions with captures!
 	int i, n, value;
 	int maxvalue = -MATE;
-	int32 Lkiller = 0;
+	uint32_t Lkiller = 0;
 	HASH h; 
 
 	MOVE movelist[MAXMOVES];
@@ -2002,11 +2002,11 @@ int safemoves(POSITION *p)
 	// it is only called when there are no kings on the board, therefore there is
 	// nothing about kings in the code below.
 
-	int32 tmp;
-	int32 free;
-	int32 safe;
+	uint32_t tmp;
+	uint32_t free;
+	uint32_t safe;
 	// TODO: improve with safe2:
-	//int32 safe2;
+	//uint32_t safe2;
 	int safemoves = 0;
 
 	// can compute free only with men, since safemoves cannot be called with kings.
@@ -2092,14 +2092,14 @@ int smotherdetect(POSITION* p)
 	// smotherdetect tries to detect a potential smother
 
 
-	int32 tmp;
-	int32 free;
-	int32 safe;
+	uint32_t tmp;
+	uint32_t free;
+	uint32_t safe;
 	// TODO: improve with safe2:
-	//int32 safe2;
-	int32 movers = 0;
-	int32 jumpers = 0; 
-	int32 blocked = 0;
+	//uint32_t safe2;
+	uint32_t movers = 0;
+	uint32_t jumpers = 0; 
+	uint32_t blocked = 0;
 
 	// smothers basically only work with kings on board
 	if (!p->bk)
@@ -2155,7 +2155,7 @@ int smotherdetect(POSITION* p)
 }
 #endif  // SMOTHERDETECT
 
-int negamax(SEARCHINFO *si, POSITION *p, int d, int alpha, int32 *protokiller, unsigned int *bestmoveindex, int truncationdepth, int truncationdepth2, int iid)
+int negamax(SEARCHINFO *si, POSITION *p, int d, int alpha, uint32_t *protokiller, unsigned int *bestmoveindex, int truncationdepth, int truncationdepth2, int iid)
 	/*----------------------------------------------------------------------------
 	|		TODO: incredibly, negamax is 540 lines of code!						  |
 	|		negamax: the basic recursion routine of cake++						  |
@@ -2169,7 +2169,7 @@ int negamax(SEARCHINFO *si, POSITION *p, int d, int alpha, int32 *protokiller, u
 	{
 	int value;
 	int valuetype = -1;// set to something unknown (0/1 are lower/upper)
-	int32 forcefirst = MAXMOVES-1;	// initialize to crazy value to show it's not valid
+	uint32_t forcefirst = MAXMOVES-1;	// initialize to crazy value to show it's not valid
 	int n, localeval = MATE;
 	int maxvalue = -MATE;
 	int delta=0;
@@ -2179,7 +2179,7 @@ int negamax(SEARCHINFO *si, POSITION *p, int d, int alpha, int32 *protokiller, u
 	int i,j;
 	int index, bestmovevalue;
 	int bestindex;
-	int32 Lkiller=0;
+	uint32_t Lkiller=0;
 	int stmcapture = 0;
 	int sntmcapture = 0;
 #if defined USEDB || defined USE_KR_DB
@@ -3128,7 +3128,7 @@ int selfstalemate(POSITION *p)
 int testcapture(POSITION *p)
 	{
 	// testcapture returns 1 if the side to move has a capture.
-	int32 black,white,free,m;
+	uint32_t black,white,free,m;
 	
 	black = p->bm|p->bk;
 	white = p->wm|p->wk;
@@ -3244,13 +3244,13 @@ int ETClookup(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int d, int n
 } */
 
 
-void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOVE *best, int32 bestindex)
+void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOVE *best, uint32_t bestindex)
 	{
 	// store position in hashtable
 	// based on the search window, alpha&beta, the value is assigned a valuetype
 	// UPPER or LOWER (no EXACT because of MTD(f)). the best move is stored in a reduced form 
 	
-	int32 index,minindex;
+	uint32_t index,minindex;
 	int mindepth = 10000,iter=0;
 	int from,to;
 	int add; 
@@ -3299,7 +3299,7 @@ void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOV
 			// found an index where we can write the entry 
 			{
 			hashtable[index].lock = si->hash.lock;
-			hashtable[index].depth =(int16) (depth);
+			hashtable[index].depth =(uint16_t) (depth);
 			hashtable[index].best = bestindex;
 			hashtable[index].color = (p->color>>1);
 			hashtable[index].value =( sint16)value;
@@ -3374,7 +3374,7 @@ void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOV
 	return;
 	}
 
-int hashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, int32 *forcefirst, int color, int *ispvnode)
+int hashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, uint32_t *forcefirst, int color, int *ispvnode)
 	{
 	/* searches for a position in the hashtable.
 	if the position is found and
@@ -3385,7 +3385,7 @@ int hashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, int32 *for
 	if the position is not found at all, 0 is returned and forcefirst is
 	left unchanged (at MAXMOVES-1). */
 
-	int32 index;
+	uint32_t index;
 	int iter=0;
 
 	index = si->hash.key & (hashsize-1); // expects that hashsize is a power of 2!
@@ -3437,7 +3437,7 @@ int hashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, int32 *for
 void updatehashkey(MOVE *m, HASH *h)
 	{
 	// given a move m, updatehashkey updates the HASH structure h
-	int32 x,y;
+	uint32_t x,y;
 	x=m->bm;
 	while(x)
 		{
@@ -3473,10 +3473,10 @@ void updatehashkey(MOVE *m, HASH *h)
 	}
 
 
-int pvhashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, int32 *forcefirst, int color, int *ispvnode)
+int pvhashlookup(SEARCHINFO *si, int *value, int *valuetype, int depth, uint32_t *forcefirst, int color, int *ispvnode)
 	{
 	// pvhashlookup is like hashlookup,except that it marks the entry in the hashtable as being part of the PV
-	int32 index;
+	uint32_t index;
 	int iter=0;
 
 	index = si->hash.key & (hashsize-1);
@@ -3525,7 +3525,7 @@ void getpv(SEARCHINFO *si, POSITION *p, char *str)
 	//----------------------------------------------------------------------
 
 	MOVE movelist[MAXMOVES];
-	int32 forcefirst;
+	uint32_t forcefirst;
 	int dummy=0;
 	int i,n;
 	char Lstr[1024];
@@ -3580,7 +3580,7 @@ void absolutehashkey(POSITION *p, HASH *hash)
 	{
 	/* absolutehashkey calculates the hashkey completely. slower than
 		using updatehashkey, but useful sometimes */
-	int32 x;
+	uint32_t x;
 	hash->lock=0;
 	hash->key=0;
 	x=p->bm;

@@ -3090,23 +3090,23 @@ int staticevaluation(SEARCHINFO *si, EVALUATION *e, POSITION *q, int *total, int
 		}
 	// only check for rows 2-6 */
 
-int32 attack_forwardjump(int32 x, int32 free)
+uint32_t attack_forwardjump(uint32_t x, uint32_t free)
 	{
 	// return all squares which are forward-attacked by pieces in x, with free
 	return ( ((((x&LFJ1)<<3)&free)&(free>>4)) | ((((x&LFJ2)<<4)&free)&(free>>3)) | ((((x&RFJ1)<<4)&free)&(free>>5)) | ((((x&RFJ2)<<5)&free)&(free>>4)) );
 	}
 
-int32 attack_backwardjump(int32 x, int32 free)
+uint32_t attack_backwardjump(uint32_t x, uint32_t free)
 	{
 	return ( ((((x&LBJ1)>>5)&free)&(free<<4)) | ((((x&LBJ2)>>4)&free)&(free<<5)) | ((((x&RBJ1)>>4)&free)&(free<<3)) | ((((x&RBJ2)>>3)&free)&(free<<4)) );
 	}
 
-int32 forwardjump(int32 x, int32 free, int32 other)
+uint32_t forwardjump(uint32_t x, uint32_t free, uint32_t other)
 	{
 	return ( (((((x&LFJ1)<<3)&other)<<4)&free) | (((((x&LFJ2)<<4)&other)<<3)&free) | (((((x&RFJ1)<<4)&other)<<5)&free) | (((((x&RFJ2)<<5)&other)<<4)&free) );
 	}
 
-int32 backwardjump(int32 x, int32 free, int32 other)
+uint32_t backwardjump(uint32_t x, uint32_t free, uint32_t other)
 	{
 	return ( (((((x&LBJ1)>>5)&other)>>4)&free) | (((((x&LBJ2)>>4)&other)>>5)&free) | (((((x&RBJ1)>>4)&other)>>3)&free) | (((((x&RBJ2)>>3)&other)>>4)&free) );
 	}
@@ -3415,7 +3415,7 @@ int evaluation(POSITION *p, MATERIALCOUNT *mc, int alpha, int *delta, int captur
 	// for reverse indices, add ADDCOLOR if side to move is WHITE
 
 	int indexk_get_magic(POSITION* p) {
-		//int32 bm, bk, wm, wk; // extracted 8-bit version 
+		//uint32_t bm, bk, wm, wk; // extracted 8-bit version 
 		unsigned int r = 1208614915;
 		//       WHITE
 //      28  29  30  31
@@ -3513,7 +3513,7 @@ int evaluation(POSITION *p, MATERIALCOUNT *mc, int alpha, int *delta, int captur
 
 	int indexk2_reverse_get_magic(POSITION* p) {
 		// return the 4x4-area-8-square dual color with kings index for a given board;
-		//int32 bm, bk, wm, wk; // extracted 8-bit version 
+		//uint32_t bm, bk, wm, wk; // extracted 8-bit version 
 		unsigned int r = 1208614915;
 		//       WHITE
 		//      28  29  30  31
@@ -3537,7 +3537,7 @@ int evaluation(POSITION *p, MATERIALCOUNT *mc, int alpha, int *delta, int captur
 
 	int indexk_side_reverse_get_magic(POSITION* p) {
 		// return the 4x4-area-8-square dual color with kings index for a given board;
-		//int32 bm, bk, wm, wk; // extracted 8-bit version 
+		//uint32_t bm, bk, wm, wk; // extracted 8-bit version 
 		unsigned int r = 1208614915;
 		//       WHITE
 		//      28  29  30  31
@@ -3578,7 +3578,7 @@ int evaluation(POSITION *p, MATERIALCOUNT *mc, int alpha, int *delta, int captur
 
 	int indexk_center_reverse_get_magic(POSITION* p) {
 		// return the 4x4-area-8-square dual color with kings index for a given board;
-		//int32 bm, bk, wm, wk; // extracted 8-bit version 
+		//uint32_t bm, bk, wm, wk; // extracted 8-bit version 
 		unsigned int r = 1208614915;
 		//       WHITE
 		//      28  29  30  31
@@ -3613,7 +3613,7 @@ int dbwineval(POSITION *p, MATERIALCOUNT *mc)
 	\------------------------------------------------------------------------------*/
 
 	int value = 1200;
-	int32 m;
+	uint32_t m;
 	// new in 1.14: modifiers to encourage the stronger side to promote and grab the center 
 
 	// TODO: use powers of 2: 256 / 128 / 64 etc instead of 200/100 etc.
@@ -3739,7 +3739,7 @@ int fineevaluation(EVALUATION *e, POSITION *p, MATERIALCOUNT *mc, KINGINFO *ki, 
 	// -> watching an engine match game, i see that bridge stones (1/3) holding
 	//    2 dogholes and bridge man (5,10,12) is deadly (worth about a man).
 	
-	int32 free,m;
+	uint32_t free,m;
 	int stones = mc->bm + mc->wm;
 	int kings = mc->bk + mc->wk;
 	int pieces = stones+ kings;
@@ -3753,15 +3753,15 @@ int fineevaluation(EVALUATION *e, POSITION *p, MATERIALCOUNT *mc, KINGINFO *ki, 
 	int potbk = 0, potwk = 0;
 	int blacktailhooks = 0, whitetailhooks = 0; 
 	int kingproximity = 0;
-	int32 tmp,m1,free2,attack;
+	uint32_t tmp,m1,free2,attack;
 	int turn = 0; 
-	int32 white=p->wm|p->wk;
-	int32 black=p->bk|p->bm;
+	uint32_t white=p->wm|p->wk;
+	uint32_t black=p->bk|p->bm;
 	int realdoghole = 0;
 	int wr1,wr2,wr3,wr4,wr6,wr7,wr8;
 	int br1,br2,br3,br4,br6,br7,br8;
-	int32 ungrounded_black = 0, ungrounded_white = 0;
-	int32 immobile_black = 0, immobile_white = 0;
+	uint32_t ungrounded_black = 0, ungrounded_white = 0;
+	uint32_t immobile_black = 0, immobile_white = 0;
 	int whitehasbridge = 0, blackhasbridge = 0; 
 
 	// white, black, free, stones, kings and tempo get a value assigned and keep it 
@@ -5861,8 +5861,8 @@ int fineevaluation(EVALUATION *e, POSITION *p, MATERIALCOUNT *mc, KINGINFO *ki, 
 		//leaves the double corner open
 		// should try a change there! 
 		POSITION p;
-		int32 u;
-		//int32 index;
+		uint32_t u;
+		//uint32_t index;
 		
 
 		/* 		WHITE

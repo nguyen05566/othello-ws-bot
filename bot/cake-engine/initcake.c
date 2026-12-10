@@ -20,7 +20,7 @@ OLD_HASHENTRY *loadbook(unsigned int *bookentries, unsigned int *bookmovenum, FI
 // sets bookentries to the number of entries in the opening book.
 {
 	FILE *Lfp;
-	int32 i,j;
+	uint32_t i,j;
 	char Lstr[256];
 	static OLD_HASHENTRY *book;
 	char dirname[256]; 
@@ -134,7 +134,7 @@ int initxors(int *ptr)
 	// the hash 'lock' has it's last two bits cleared to store the color 
 	// like this in old code: hashxors[1][i][j]&=0xFFFFFFFC; 
 
-	int32 xors[256]= {690208388, 1385187825, 3014056764, 610143516,
+	uint32_t xors[256]= {690208388, 1385187825, 3014056764, 610143516,
 							3004321224, 520313469, 1574226940, 319654154,
 							546984174, 306787062, 2907641074, 1808019639,
 							4129460637, 2966067458, 746618565, 3001731532,

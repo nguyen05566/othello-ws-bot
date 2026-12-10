@@ -14,7 +14,7 @@ void initbool()
 	int i; 
 	// initialize bitsinword, the number of bits in a word
 	for(i=0;i<65536;i++)
-		bitsinword[i]=recbitcount((int32)i);
+		bitsinword[i]=recbitcount((uint32_t)i);
 }*/
 
 
@@ -24,7 +24,7 @@ void initbool()
 
 
 
-/*int bitcount(int32 n)
+/*int bitcount(uint32_t n)
 	// returns the number of bits set in the 32-bit integer n 
 	{
 	return __popcnt(n);
@@ -34,7 +34,7 @@ void initbool()
 
 
 /*
-int recbitcount(int32 n)
+int recbitcount(uint32_t n)
 	// counts & returns the number of bits which are set in a 32-bit integer
 	//	slower than a table-based bitcount if many bits are
 	//	set. used to make the table for the table-based bitcount on initialization
@@ -49,7 +49,7 @@ int recbitcount(int32 n)
 	}
 	*/
 
-int LSB(int32 x)
+int LSB(uint32_t x)
 	{
 	//-----------------------------------------------------------------------------------------------------
 	// returns the position of the least significant bit in a 32-bit word x 
@@ -74,7 +74,7 @@ int LSB(int32 x)
 	}
 
 
-int MSB(int32 x)
+int MSB(uint32_t x)
 	{
 	//-----------------------------------------------------------------------------------------------------
 	// returns the position of the most significant bit in a 32-bit word x 

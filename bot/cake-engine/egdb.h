@@ -14,8 +14,10 @@
  * Only define it if you are actually compiling the library source code.
  */
 #ifdef EGDB_EXPORTS
-#define EGDB_API EXTERNC #else
-#define EGDB_API EXTERNC #endif
+#define EGDB_API EXTERNC
+#else
+#define EGDB_API EXTERNC
+#endif
 
 
 /* Color definitions. */

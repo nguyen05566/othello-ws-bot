@@ -9,7 +9,7 @@ void getcakedir(char *lstr);
 int isforced(POSITION *p);
 int logtofile(FILE *fp, char *str);
 void movetonotation(POSITION *p, MOVE *m, char *str);
-void printint32(int32 x);
+void printint32(uint32_t x);
 void printboard(POSITION *p);
 void printboardtofile(POSITION *p, FILE*fp);
 void resetsearchinfo(SEARCHINFO *s);

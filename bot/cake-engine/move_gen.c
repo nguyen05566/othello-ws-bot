@@ -117,14 +117,14 @@ int numberofmoves(MOVE m[MAXMOVES])
 	return MAXMOVES;
 	}
 
-int makemovelist(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES],int values[MAXMOVES], int bestindex, int32 killer)
+int makemovelist(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES],int values[MAXMOVES], int bestindex, uint32_t killer)
 	{
 
 	// generates moves for position p in the movelist - sets ordering values for the moves, adds a high
 	// ordering value to bestindex, and searches for the killer move. if it finds the killer move, it
 	// also gives that a high value.
-   int32 i,n=0,free;
-   int32 m,tmp;
+   uint32_t i,n=0,free;
+   uint32_t m,tmp;
    
    /*
        WHITE
@@ -599,8 +599,8 @@ int makemovelist(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES],int values
 void blackorderevaluation(SEARCHINFO *si, POSITION *p,MOVE ml[MAXMOVES],int values[MAXMOVES],int n)
 	{
 	int eval;
-	int32 from,to;
-	int32 black;
+	uint32_t from,to;
+	uint32_t black;
 	int i;
 	extern char blackbr_mo[256];
 	int f, t; 
@@ -752,8 +752,8 @@ void blackorderevaluation(SEARCHINFO *si, POSITION *p,MOVE ml[MAXMOVES],int valu
 void whiteorderevaluation(SEARCHINFO *si, POSITION *p,MOVE ml[MAXMOVES],int values[MAXMOVES],int n)
 	{
 	int eval;
-	int32 from,to;
-	int32 white;
+	uint32_t from,to;
+	uint32_t white;
 	int i;
 	int f, t; 
 
@@ -867,9 +867,9 @@ void whiteorderevaluation(SEARCHINFO *si, POSITION *p,MOVE ml[MAXMOVES],int valu
 
 int makeQSmovelist(POSITION *p, MOVE movelist[MAXMOVES])
 	{
-	int32 n=0,free;
-	int32 tmp;
-	int32 captures, shots = 0;
+	uint32_t n=0,free;
+	uint32_t tmp;
+	uint32_t captures, shots = 0;
 
 	free=~(p->bm|p->bk|p->wm|p->wk);
   
@@ -1246,12 +1246,12 @@ int makeQSmovelist(POSITION *p, MOVE movelist[MAXMOVES])
 
 
 int makeSqueezemovelist(POSITION* p, MOVE* movelist) {
-	int32 tmp;
-	int32 occupied = p->bm | p->bk | p->wm | p->wk;
-	int32 free = ~occupied;
-	int32 black = p->bm | p->bk;
-	int32 white = p->wm | p->wk;
-	int32 squeeze;
+	uint32_t tmp;
+	uint32_t occupied = p->bm | p->bk | p->wm | p->wk;
+	uint32_t free = ~occupied;
+	uint32_t black = p->bm | p->bk;
+	uint32_t white = p->wm | p->wk;
+	uint32_t squeeze;
 	int n = 0;
 
 	// notes to self: ~EDGE seems wrong - pieces moving from back rank can also make a squeeze!
@@ -1561,11 +1561,11 @@ int makeSqueezemovelist(POSITION* p, MOVE* movelist) {
 
 #ifdef CHECKDANGER
 int checkblacksqueeze(POSITION* p) {
-    int32 occupied = p->bm | p->bk | p->wm | p->wk;
-    int32 free = ~occupied;
-    int32 black = p->bm | p->bk;
-    int32 white = p->wm | p->wk;
-    int32 squeeze;
+    uint32_t occupied = p->bm | p->bk | p->wm | p->wk;
+    uint32_t free = ~occupied;
+    uint32_t black = p->bm | p->bk;
+    uint32_t white = p->wm | p->wk;
+    uint32_t squeeze;
     
     // notes to self: ~EDGE seems wrong - pieces moving from back rank can also make a squeeze!
     // find black men  that can move right forward and squeeze a white man!
@@ -1605,11 +1605,11 @@ int checkblacksqueeze(POSITION* p) {
 }
 
 int checkwhitesqueeze(POSITION* p) {
-    int32 occupied = p->bm | p->bk | p->wm | p->wk;
-    int32 free = ~occupied;
-    int32 black = p->bm | p->bk;
-    int32 white = p->wm | p->wk;
-    int32 squeeze;
+    uint32_t occupied = p->bm | p->bk | p->wm | p->wk;
+    uint32_t free = ~occupied;
+    uint32_t black = p->bm | p->bk;
+    uint32_t white = p->wm | p->wk;
+    uint32_t squeeze;
 
     squeeze = (p->wm) & (~EDGE | SQ32 | SQ31 | SQ30) & leftforward(free) & ((twoleftforward(~black) & (occupied >> 1)) | ROW7) &
         (white << 1 | rightforward(occupied)) & twoforward(p->bm) &
@@ -1640,9 +1640,9 @@ int checkwhitesqueeze(POSITION* p) {
 }
 
 int checkblackshots(POSITION* p) {
-    int32 n = 0, free;
-    int32 tmp;
-    int32 captures, shots = 0;
+    uint32_t n = 0, free;
+    uint32_t tmp;
+    uint32_t captures, shots = 0;
 
     free = ~(p->bm | p->bk | p->wm | p->wk);
 
@@ -1784,9 +1784,9 @@ int checkblackshots(POSITION* p) {
 }
 
 int checkwhiteshots(POSITION* p) {
-    int32 n = 0, free;
-    int32 tmp;
-    int32 captures, shots = 0;
+    uint32_t n = 0, free;
+    uint32_t tmp;
+    uint32_t captures, shots = 0;
 
     free = ~(p->bm | p->bk | p->wm | p->wk);
 
@@ -1935,9 +1935,9 @@ int checkwhiteshots(POSITION* p) {
 /* generates the capture moves */
 
 
-int makecapturelist(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES], int32 bestindex)
+int makecapturelist(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES], uint32_t bestindex)
 	{
-	int32 free,m,tmp,white,black;
+	uint32_t free,m,tmp,white,black;
 	int n=0;
 	MOVE partial;
 	POSITION q;
@@ -2635,10 +2635,10 @@ int makecapturelist(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES], in
       }
    }
 
-static void blackmancapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void blackmancapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
 	/* partial move has already been executed. seek LFJ1 and RFJ1 */
-	int32 m,free,white;
+	uint32_t m,free,white;
 	int found=0;
 	MOVE next_partial,whole_partial;
 	POSITION q;
@@ -2701,11 +2701,11 @@ static void blackmancapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXM
       }
    }
 
-static void blackmancapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void blackmancapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LFJ2 and RFJ2 */
    /* additional complication: black stone might crown here */
-   int32 m,free,white;
+   uint32_t m,free,white;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;
@@ -2772,10 +2772,10 @@ static void blackmancapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXM
    }
 
 
-static void blackkingcapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void blackkingcapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LFJ1 RFJ1 LBJ1 RBJ1*/
-   int32 m,free,white;
+   uint32_t m,free,white;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;
@@ -2880,10 +2880,10 @@ static void blackkingcapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAX
       (*n)++;
       }
    }
-static void blackkingcapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void blackkingcapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LFJ1 RFJ1 LBJ1 RBJ1*/
-   int32 m,free,white;
+   uint32_t m,free,white;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;
@@ -2991,10 +2991,10 @@ static void blackkingcapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAX
       }
    }
 
-static void whitemancapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void whitemancapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LBJ1 and RBJ1 */
-   int32 m,free,black;
+   uint32_t m,free,black;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;
@@ -3059,10 +3059,10 @@ static void whitemancapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXM
       (*n)++;
       }
    }
-static void whitemancapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void whitemancapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LBJ1 and RBJ1 */
-   int32 m,free,black;
+   uint32_t m,free,black;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;
@@ -3124,10 +3124,10 @@ static void whitemancapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXM
       }
    }
 
-static void whitekingcapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void whitekingcapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LFJ1 RFJ1 LBJ1 RBJ1*/
-   int32 m,free,black;
+   uint32_t m,free,black;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;
@@ -3232,10 +3232,10 @@ static void whitekingcapture1(POSITION *p,MOVE movelist[MAXMOVES],int values[MAX
       (*n)++;
       }
    }
-static void whitekingcapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, int32 square)
+static void whitekingcapture2(POSITION *p,MOVE movelist[MAXMOVES],int values[MAXMOVES],int *n, MOVE *partial, uint32_t square)
 	{
    /* partial move has already been executed. seek LFJ1 RFJ1 LBJ1 RBJ1*/
-   int32 m,free,black;
+   uint32_t m,free,black;
    MOVE next_partial,whole_partial;
    int found=0;
 	POSITION q;

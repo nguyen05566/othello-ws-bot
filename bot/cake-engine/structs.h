@@ -1,17 +1,16 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <limits.h>
+#ifndef min
+#define min(a,b) ((a)<(b)?(a):(b))
+#endif
+#ifndef max
+#define max(a,b) ((a)>(b)?(a):(b))
+#endif
 /* structs.h: data structures for cake++ */
 
 /*definitions for platform-independence*/
 // aaargh, int is not in32 any more!
-#define int64 unsigned uint64_t
-#define int32 unsigned int
-#define int16 unsigned short
-#define int8  unsigned char
-#define sint32 signed int
-#define sint16 signed short
-#define sint8  signed char
 
 
 
@@ -43,36 +42,36 @@ typedef struct
 
 typedef struct
 	{
-	int32 key;
-	int32 lock;
+	uint32_t key;
+	uint32_t lock;
 	} HASH;
 
 typedef struct
 	{
-	int32 hash;
+	uint32_t hash;
 	int irreversible;
 	} REPETITION;
 
 typedef struct
 	{
-	int64 negamax;				// most of these should be changed to unsigned long long
-	int64 iidnegamax;
-	int64 qsearch;
-	int64 qsearchfail;
-	int64 qsearchsuccess;
-	int64 csearch;
-	int64 leaf;					// in particular this one
-	int64 leafdepth;			// and this one
-	int64 cutoffs;
-	int64 cutoffsatfirst;
-	int64 dblookup;
-	int64 dblookupsuccess;
-	int64 dblookupfail;
-	int64 hashlookup;
-	int64 hashlookupsuccess;
-	int64 hashstores;
-	int64 spalookups;
-	int64 spasuccess;
+	uint64_t negamax;				// most of these should be changed to unsigned long long
+	uint64_t iidnegamax;
+	uint64_t qsearch;
+	uint64_t qsearchfail;
+	uint64_t qsearchsuccess;
+	uint64_t csearch;
+	uint64_t leaf;					// in particular this one
+	uint64_t leafdepth;			// and this one
+	uint64_t cutoffs;
+	uint64_t cutoffsatfirst;
+	uint64_t dblookup;
+	uint64_t dblookupsuccess;
+	uint64_t dblookupfail;
+	uint64_t hashlookup;
+	uint64_t hashlookupsuccess;
+	uint64_t hashstores;
+	uint64_t spalookups;
+	uint64_t spasuccess;
 	int aborted; 
 	int maxdepth;
 	int realdepth;
@@ -101,35 +100,35 @@ typedef struct
 
 typedef struct
 	{
-	int32 hashkey;
+	uint32_t hashkey;
 	int value:14;
 	unsigned int color:2;
 	} BOOKHT_ENTRY;
 
 typedef struct
 	{
-	int32 lock;
+	uint32_t lock;
 	int value : 14;
 	unsigned int color : 2; 
-	int16 depth; 
+	uint16_t depth; 
 	} SPA_ENTRY;
 
 
 typedef struct 
 	{
-	int32 bm;
-	int32 bk;
-	int32 wm;
-	int32 wk;
+	uint32_t bm;
+	uint32_t bk;
+	uint32_t wm;
+	uint32_t wk;
 	int color;
 	} POSITION;
 
 typedef struct
 {
-	int32 bm;
-	int32 bk;
-	int32 wm;
-	int32 wk;
+	uint32_t bm;
+	uint32_t bk;
+	uint32_t wm;
+	uint32_t wk;
 	int color;
 	int value;
 	int staticeval;
@@ -138,24 +137,24 @@ typedef struct
 
 typedef struct 
 	{
-	int32 bm;
-	int32 bk;
-	int32 wm;
-	int32 wk;
+	uint32_t bm;
+	uint32_t bk;
+	uint32_t wm;
+	uint32_t wk;
 	} OLDPOSITION;
 
 
 typedef struct 
 	{
-	int32 bm;
-	int32 wm;
+	uint32_t bm;
+	uint32_t wm;
 	} MANPOSITION;
 
 typedef struct
 	{
-	int32 black;
-	int32 white;
-	int32 kings;
+	uint32_t black;
+	uint32_t white;
+	uint32_t kings;
 	unsigned int best:6;
 	unsigned int color:2;
 	unsigned int depth:10;
@@ -164,25 +163,25 @@ typedef struct
 
 typedef struct 
 	{
-	int32 bm;
-	int32 bk;
-	int32 wm;
-	int32 wk;
+	uint32_t bm;
+	uint32_t bk;
+	uint32_t wm;
+	uint32_t wk;
 	} MOVE;
 
 typedef struct
 	{
 	int freebk;				// number of untrapped black kings
 	int freewk;				// number of untrapped white kings
-	int32 untrappedbk;		// bitmap of untrapped black kings
-	int32 untrappedwk;		// bitmap of untrapped white kings
+	uint32_t untrappedbk;		// bitmap of untrapped black kings
+	uint32_t untrappedwk;		// bitmap of untrapped white kings
 	} KINGINFO;
 
 
 typedef struct
 // struct hashentry needs 8 bytes 
 	{
-	int32  lock;
+	uint32_t  lock;
 	unsigned int best : 5;		// could be 5 bits
 	int value:12;				// value is 12 bits because +-MATE is 4000 
 	unsigned int color:1;		// could encode color in lock
@@ -199,7 +198,7 @@ typedef struct
 typedef struct
 // struct hashentry needs 8 bytes 
 {
-	int32  lock;
+	uint32_t  lock;
 	unsigned int best : 6;		// could be 5 bits
 	int value : 12;				// value is 12 bits because +-MATE is 4000 
 	unsigned int color : 1;		// could encode color in lock
@@ -214,7 +213,7 @@ struct bookhashentry
 	// bookhashentry is the struct used for the book hashtable
 	// we can store 3 moves per position.
 	{
-	int32  lock;
+	uint32_t  lock;
 	unsigned int color:2;
 	unsigned int best:6;
 	int value:14;
@@ -231,7 +230,7 @@ struct dbhashentry
 typedef struct 
 	{
 	struct hashentry *pointer;
-	int32 size;
+	uint32_t size;
 	int bucketsize;
 	} HASHTABLE;
 

@@ -1,5 +1,5 @@
-int LSB(int32 x);
-#define bitcount(x) __popcnt(x)
+int LSB(uint32_t x);
+#define bitcount(x) __builtin_popcount(x)
 
 
 /*

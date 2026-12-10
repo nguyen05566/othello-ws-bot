@@ -13,10 +13,10 @@
 
 // TODO: variables such as the book hashtable, number of bookentries and the usethebook setting should be owned by this file
 
-int booklookup(POSITION *p, int *value, int depth, int32 *remainingdepth, int *best, char str[256], OLD_HASHENTRY *book, int bookentries, int usethebook, FILE *fp)
+int booklookup(POSITION *p, int *value, int depth, uint32_t *remainingdepth, int *best, char str[256], OLD_HASHENTRY *book, int bookentries, int usethebook, FILE *fp)
 	{
 	// searches for a position in the book hashtable.
-	int32 index;
+	uint32_t index;
 	int iter=0;
 	int bookmoves;
 	// todo: change this to bookhashentry!
@@ -52,7 +52,7 @@ int booklookup(POSITION *p, int *value, int depth, int32 *remainingdepth, int *b
 	logtofile(fp, Lstr); 
 	printf(str); 
 
-	sprintf(Lstr, "the size of an int32 is %zi", sizeof(int32)); 
+	sprintf(Lstr, "the size of an uint32_t is %zi", sizeof(uint32_t)); 
 	logtofile(fp, Lstr); 
 	
 	// harmonize colors between cake and book

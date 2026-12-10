@@ -56,7 +56,7 @@ int main(int argc, char *argv[]) {
     printf("\nSearching depth %d, time %.1fs...\n", depth, maxtime);
     fflush(stdout);
     
-    int32 maxnodes = 100000000;
+    uint32_t maxnodes = 100000000;
     char outstr[1024] = "";
     cake_getmove(&si, &p, 0, maxtime, depth, maxnodes, outstr, &playnow, 0, 1);
     

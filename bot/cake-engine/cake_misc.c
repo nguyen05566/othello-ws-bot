@@ -14,6 +14,17 @@
 #include "cake_misc.h"
 #include "dblookup.h"
 
+/* Linux stubs for Windows folder API (used to locate book/db files) */
+#define CSIDL_PERSONAL 0
+static int SHGetFolderPathA(void *a, int b, void *c, int d, char *out) {
+    const char *h = getenv("HOME");
+    if (!h) return -1;
+    strcpy(out, h);
+    return 0;
+}
+#define SUCCEEDED(hr) ((hr) == 0)
+
+
 char suffix[128] = ""; 
 
 void setsuffix(char* str) {
@@ -105,7 +116,7 @@ int SquareToBit(int square)
 }
 
 
-void printint32(int32 x)
+void printint32(uint32_t x)
 	{
 	int i;
 	int b[32];
