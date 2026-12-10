@@ -24,6 +24,7 @@ OLD_HASHENTRY *loadbook(unsigned int *bookentries, unsigned int *bookmovenum, FI
 	char dirname[256]; 
 //	int64_t *x; 
 
+	char buf[4096];
 	getcwd(buf, sizeof(buf));
 
 	Lfp = fopen("engines\\book.bin", "rb");
