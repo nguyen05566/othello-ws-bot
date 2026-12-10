@@ -166,6 +166,8 @@ class CheckersBot:
         self.join_log = None       # file log chủ bàn để bám bàn mới nhất (host mode)
         self.idle_delay = 3.0      # giây chờ trước khi surrender/nhận
         self.min_entrance = 0      # join-log: chỉ vào bàn có entrance >= mức này (0 = mọi bàn)
+        self.threshold = 0         # idle gift: đủ ngưỡng thì nâng bet tạo bàn lớn cho main
+        self.main_user = ""        # tên main nhận xu lớn (chỉ để log)
 
     # ----- HTTP login -----
     def http_login(self):
@@ -428,7 +430,18 @@ class CheckersBot:
         self.room_id = rid
         log(f"[place] room {rid} {rname!r} OK")
 
+    # BET ladder checkers: id -> xu
+    BET_LADDER = {0: 50, 1: 100, 2: 250, 3: 500, 4: 1000, 5: 2500, 6: 5000,
+                  7: 10000, 8: 25000, 9: 50000, 10: 100000, 11: 250000}
+
     def create_table(self):
+        # Nâng bet nếu đủ ngưỡng trữ: tạo bàn lớn nhất <= balance (cho main vào nhận)
+        if self.threshold and self.balance is not None and self.balance >= self.threshold:
+            best = max([k for k, v in self.BET_LADDER.items() if v <= self.balance],
+                       default=self.bet_amt_id)
+            if best != self.bet_amt_id:
+                log(f"[table] đủ ngưỡng {self.balance} >= {self.threshold} — nâng bet {self.bet_amt_id} -> {best} ({self.BET_LADDER[best]} xu) cho {self.main_user or 'main'}")
+                self.bet_amt_id = best
         args = [("password", ""), ("formattedName", "")]
         payload = write_byte(self.bet_amt_id) + write_byte(len(args))
         for k, v in args:

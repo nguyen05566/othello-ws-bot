@@ -23,6 +23,8 @@ BASE = Path(os.environ.get("GIFT_BASE", f"/tmp/checkers_gift_{SLOT}"))
 BET = os.environ.get("GIFT_BET", "4")          # 4 = 1000 xu (checkers ladder)
 RUNTIME = os.environ.get("GIFT_RUNTIME", "300")
 IDLE_DELAY = os.environ.get("IDLE_DELAY", "3")
+THRESHOLD = os.environ.get("STORAGE_THRESHOLD", "0")   # 0 = tắt (chỉ bàn nhỏ)
+MAIN_USER = os.environ.get("MAIN_USER", "javjp607")
 
 
 def log(m):
@@ -45,6 +47,8 @@ def one_nick(n, keep_session=False):
         "--session", str(session),
         "--bet", BET,
         "--idle-delay", IDLE_DELAY,
+        "--threshold", THRESHOLD,
+        "--main-user", MAIN_USER,
         "--runtime", RUNTIME,
     ]
     # Guest bridge game8: KHÔNG truyền GAMEVH_USER (để bridge lấy nick mới)

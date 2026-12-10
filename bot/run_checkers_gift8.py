@@ -25,6 +25,10 @@ def main():
     ap.add_argument("--session", default=None)
     ap.add_argument("--runtime", type=float, default=0)
     ap.add_argument("--idle-delay", type=float, default=3.0)
+    ap.add_argument("--threshold", type=int, default=0,
+                    help="ngưỡng xu: đủ thì tạo bàn lớn cho main (0 = tắt, chỉ bàn nhỏ)")
+    ap.add_argument("--main-user", default="javjp607",
+                    help="tên main nhận xu lớn (để main bám bàn)")
     a = ap.parse_args()
 
     if a.profile:
@@ -47,6 +51,8 @@ def main():
     # Tái sử dụng nick: sau mỗi ván tự tạo bàn mới trên cùng session
     # tới khi hết xu (CREATE_RULE lỗi) hoặc hết runtime.
     bot.recreate_after_game = True
+    bot.threshold = a.threshold
+    bot.main_user = a.main_user
 
     import signal as _signal
 
