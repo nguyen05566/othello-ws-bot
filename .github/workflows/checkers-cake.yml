@@ -1,0 +1,50 @@
+name: checkers-cake-bot
+on:
+  workflow_dispatch:
+    inputs:
+      bet:
+        description: "betAmtId checkers (3 = 500 xu)"
+        default: "3"
+      hours:
+        description: "Số giờ chạy"
+        default: "5"
+      depth:
+        description: "Độ sâu search Cake"
+        default: "15"
+concurrency: checkers-cake
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Build Cake engine
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc make
+          cd bot/cake-engine && make -j4
+          ls -la cake && ./cake < /dev/null || true
+      - run: pip install -r requirements.txt
+      - name: run checkers bot
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER || 'javjp607' }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS || 'nhat123456' }}
+          BET: ${{ github.event.inputs.bet }}
+          DEPTH: ${{ github.event.inputs.depth }}
+        run: |
+          set -e
+          hours=${{ github.event.inputs.hours }}
+          case "$BET" in
+            0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=500;;
+          esac
+          echo "checkers bot: bet=$BET ($ENT xu), tài khoản=$GAMEVH_USER, depth=$DEPTH"
+          timeout $((hours*3600)) python3 -u bot/checkers_bot.py --bet "$BET" --depth "$DEPTH" --cake bot/cake-engine/cake 2>&1 | tee /tmp/checkers.log || true
+          echo "--- log tail ---"; tail -30 /tmp/checkers.log || true
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkers-logs
+          path: /tmp/checkers.log
+          if-no-files-found: warn
