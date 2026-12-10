@@ -166,6 +166,7 @@ class CheckersBot:
         self.join_log = None       # file log chủ bàn để bám bàn mới nhất (host mode)
         self.idle_delay = 3.0      # giây chờ trước khi surrender/nhận
         self.min_entrance = 0      # join-log: chỉ vào bàn có entrance >= mức này (0 = mọi bàn)
+        self._seen_tables = set()  # các bàn đã vào thành công (giữ qua reconnect)
         self.threshold = 0         # idle gift: đủ ngưỡng thì nâng bet tạo bàn lớn cho main
         self.main_user = ""        # tên main nhận xu lớn (chỉ để log)
 
@@ -601,7 +602,6 @@ class CheckersBot:
             import re as _re
             import glob as _glob
             _dbg_t = time.time()
-            _seen_tables = set()
             while not self.stop_flag:
                 txt = ""
                 # join_log có thể là 1 file hoặc pattern glob (vd /tmp/checkers_gift_*.log)
@@ -621,12 +621,11 @@ class CheckersBot:
                     time.sleep(2)
                     continue
                 # Bỏ qua các bàn đã xử lý (tránh vào lại bàn cũ đã kết thúc)
-                _fresh = [x for x in ids if x not in _seen_tables]
+                _fresh = [x for x in ids if x not in self._seen_tables]
                 if not _fresh:
                     time.sleep(2)
                     continue
                 self.join_id = _fresh[-1]
-                _seen_tables.add(self.join_id)
                 log(f"[gift-host] vào bàn id={self.join_id} (từ {self.join_log})")
                 self.game_end_event.clear()
                 try:
@@ -636,6 +635,7 @@ class CheckersBot:
                     time.sleep(self.idle_delay)
                     self.sit()
                     self.fetch_table()
+                    self._seen_tables.add(self.join_id)
                     # chờ GAMEOVER (guest surrender) tối đa 120s
                     self.game_end_event.wait(timeout=120)
                     log(f"[gift-host] ván xong balance={self.balance}")
