@@ -1,0 +1,81 @@
+name: smoke-fix
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Số phút chạy"
+        default: "8"
+      hosts:
+        description: "Số host trữ xu"
+        default: "1"
+      slots:
+        description: "Số guest mỗi host"
+        default: "1"
+      bet:
+        description: "betAmtId guest checkers (4 = 1000 xu)"
+        default: "4"
+      threshold:
+        description: "Ngưỡng xu host trữ để tạo bàn lớn cho main"
+        default: "10000"
+      idle_delay:
+        description: "Giây chờ trước surrender/sit"
+        default: "3"
+concurrency: smoke-fix
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: chạy fleet10 ngắn để xem log
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER || 'javjp607' }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS || 'nhat123456' }}
+          GAME8_STATE_JSON: ${{ secrets.GAME8_STATE_JSON }}
+          HOST_USER: ${{ secrets.HOST_USER }}
+          HOST_PASS: ${{ secrets.HOST_PASS }}
+          HOSTS: ${{ github.event.inputs.hosts || '1' }}
+          SLOTS: ${{ github.event.inputs.slots || '1' }}
+          BET: ${{ github.event.inputs.bet || '4' }}
+          THRESHOLD: ${{ github.event.inputs.threshold || '10000' }}
+          IDLE_DELAY: ${{ github.event.inputs.idle_delay || '3' }}
+          FLEET_BASE: /tmp/smoke_fleet
+        run: |
+          set -e
+          minutes=${{ github.event.inputs.minutes || '8' }}
+          case "$BET" in
+            0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=1000;;
+          esac
+          echo "smoke: hosts=$HOSTS slots=$SLOTS bet=$BET ($ENT xu) threshold=$THRESHOLD minutes=$minutes"
+          echo "main=$GAMEVH_USER host_user=${HOST_USER:-<session bridge>} state_json=${GAME8_STATE_JSON:+có}"
+          mkdir -p "$FLEET_BASE"
+          SECS=$(awk "BEGIN {print int($minutes * 60)}")
+          timeout -k 10 ${SECS} python3 -u bot/checkers_fleet10.py \
+            --hosts "$HOSTS" --slots "$SLOTS" --bet "$BET" \
+            --threshold "$THRESHOLD" --idle-delay "$IDLE_DELAY" \
+            --main-user "$GAMEVH_USER" --main-pass "$GAMEVH_PASS" \
+            --host-user "${HOST_USER}" --host-pass "${HOST_PASS}" \
+            --base "$FLEET_BASE" 2>&1 | tee /tmp/smoke.log || true
+          echo "=== TÌM DẤU VẾT FIX ==="
+          grep -E "đã lưu session|giữ session|lỗi lần|CHUA nhan|không kế thừa|giữ balance" /tmp/smoke.log | tail -20 || echo "(chưa thấy)"
+          echo "=== host log tóm tắt ==="
+          for d in "$FLEET_BASE"/host*/; do
+            echo "== $d"; grep -E "tạo bàn|gameover|balance|NGƯỠNG|session" "$d/host.log" 2>/dev/null | tail -10 || true
+          done
+          echo "=== guest log tóm tắt ==="
+          for f in "$FLEET_BASE"/host*/guest*.log; do
+            echo "== $f"; grep -E "tạo bàn|surrender|match|gameover|balance|session" "$f" 2>/dev/null | tail -10 || true
+          done
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-fix-logs
+          path: |
+            /tmp/smoke.log
+            /tmp/smoke_fleet/host*/host.log
+            /tmp/smoke_fleet/host*/guest*.log
+          if-no-files-found: warn

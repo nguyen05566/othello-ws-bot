@@ -108,7 +108,10 @@ def main():
 
     # 3. Host tru bot: nhan xu tu guests (join-log), ghi host.log
     host_log = job_dir / "host.log"
-    env_host = dict(os.environ)
+    # Không để host bot kế thừa tài khoản main: nếu session host hỏng,
+    # nó sẽ login bằng GAMEVH_USER/PASS của main và đá session main.
+    env_host = {k: v for k, v in os.environ.items()
+                if k not in ("GAMEVH_USER", "GAMEVH_PASS")}
     host_cmd = [PY, "-u", str(ROOT / "checkers_bot.py"),
                 "--bet", str(a.bet), "--idle-delay", str(a.idle_delay),
                 "--join-log", str(job_dir / "guest*.log"),
@@ -160,11 +163,28 @@ def main():
             big_cmd = [PY, "-u", str(ROOT / "checkers_bot.py"),
                        "--bet", str(bet), "--idle", "--idle-delay", str(a.idle_delay),
                        "--session", host_session]
-            with open(host_log, "a") as bf:
-                rc = subprocess.run(big_cmd, cwd=str(ROOT), env=env_host,
-                                    stdout=bf, stderr=subprocess.STDOUT).returncode
-            log(tag, f"ban lon xong exit={rc}")
-            balance = 0
+            before = total_to_main
+            rc = -1
+            try:
+                with open(host_log, "a") as bf:
+                    rc = subprocess.run(big_cmd, cwd=str(ROOT), env=env_host,
+                                        stdout=bf, stderr=subprocess.STDOUT,
+                                        timeout=900).returncode
+            except subprocess.TimeoutExpired:
+                log(tag, "ban lon qua 900s (main khong vao?) - da kill")
+            # Chỉ coi là đã chuyển xu khi main thực sự nhận được (earn tăng).
+            try:
+                mtxt = open(main_log, errors="ignore").read()
+            except OSError:
+                mtxt = ""
+            after = sum(int(x) for x in re.findall(r"earn=(-?\d+)", mtxt) if int(x) > 0)
+            total_to_main = after
+            if after > before:
+                balance = 0
+                log(tag, f"ban lon xong exit={rc} - main da nhan {after - before} xu")
+            else:
+                log(tag, f"ban lon xong exit={rc} - main CHUA nhan duoc xu, giu balance={balance}, thu lai sau 60s")
+                time.sleep(60)
         if host_proc.poll() is not None:
             log(tag, "host bot chet - khoi dong lai")
             host_proc = subprocess.Popen(host_cmd, cwd=str(ROOT), env=env_host,

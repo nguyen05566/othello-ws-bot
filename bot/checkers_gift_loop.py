@@ -70,21 +70,30 @@ def main():
     if stagger:
         time.sleep(stagger)
     n = 0
-    keep = False
+    fails = 0
+    # Đã có session từ lần chạy trước (nick còn xu) thì dùng lại ngay,
+    # không xoá oan ở vòng đầu.
+    keep = (BASE / "session.json").exists()
     log(f"checkers gift slot {SLOT} bet={BET} idle_delay={IDLE_DELAY}s (tái sử dụng nick tới khi hết xu)")
     while True:
         n += 1
         try:
             rc = one_nick(n, keep_session=keep)
-            # Runner exit 0 = hết runtime nhưng nick còn xu (hoặc ván cuối vừa xong)
-            # -> giữ session cho vòng sau, tiết kiệm bridge 30s.
-            # Exit != 0 (hết xu / session hỏng) -> xóa, bridge nick mới.
-            keep = (rc == 0)
-            if keep:
+            if rc == 0:
+                # Hết runtime nhưng nick còn xu -> giữ session cho vòng sau.
+                fails = 0
+                keep = True
                 log("giữ session (còn xu) — vòng sau dùng lại nick")
+            else:
+                fails += 1
+                # Chỉ bỏ nick sau 3 lần lỗi liên tiếp: lỗi mạng/WS tạm thời
+                # không được phép xoá mất session của nick còn xu.
+                keep = fails < 3
+                log(f"lỗi lần {fails} (rc={rc}) — {'giữ' if keep else 'bỏ'} session")
         except Exception as e:
-            log(f"vòng lỗi: {type(e).__name__}: {e}")
-            keep = False
+            fails += 1
+            keep = fails < 3
+            log(f"vòng lỗi: {type(e).__name__}: {e} (lần {fails})")
         time.sleep(random.uniform(1, 3))
 
 
