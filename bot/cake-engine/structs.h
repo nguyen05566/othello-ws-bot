@@ -5,7 +5,7 @@
 
 /*definitions for platform-independence*/
 // aaargh, int is not in32 any more!
-#define int64 unsigned int64_t
+#define int64 unsigned uint64_t
 #define int32 unsigned int
 #define int16 unsigned short
 #define int8  unsigned char

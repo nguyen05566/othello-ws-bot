@@ -3,12 +3,8 @@
 #include <unistd.h>
 #include <limits.h>
 #include <stdlib.h>
-#include <windows.h>
-#include <winbase.h>
 #include <assert.h>
 #include <string.h>
-#include <shlwapi.h>
-#include <shlobj.h>
 
 #include "structs.h"
 #include "consts.h"

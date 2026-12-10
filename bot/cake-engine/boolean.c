@@ -1,8 +1,6 @@
-#include <winbase.h>
 #include <stdint.h>
 #include <unistd.h>
 #include <limits.h>
-#include <intrin.h>
 #include "structs.h"
 #include "boolean.h"
 #include <assert.h>

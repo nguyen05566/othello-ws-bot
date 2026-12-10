@@ -6,7 +6,6 @@
 #include <limits.h>
 #include <stdio.h>
 #include <assert.h>
-#include <windows.h>
 
 // test what happens if I write something here 8.5.2019 07:42
 // cake-specific includes - structs defines structures, consts defines constants,
