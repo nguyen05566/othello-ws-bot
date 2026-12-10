@@ -351,40 +351,35 @@ class CheckersBot:
             log(f"[rx] broadcast {cmd} len={len(payload)} hex={payload.hex()[:120]}")
 
     def _apply_move(self, src, dst):
-        """Áp dụng nước đi src->dst lên board nội bộ (kể cả ăn nhiều quân
-        bằng cách suy đường đi ngắn nhất hợp lệ — dùng luật trong cake_engine)."""
+        """Áp dụng 1 bước MOVE (src->dst) lên board nội bộ theo tọa độ.
+        Server gửi từng bước nhảy riêng lẻ khi ăn nhiều quân
+        (vd đối thủ: 25->16, 16->9, 9->0 là 3 MOVE riêng).
+        Mỗi bước: di chuyển quân, nếu nhảy 2 hàng thì xóa quân ở ô giữa."""
         try:
-            from cake_engine import legal_moves, path_to_sids
-            color = 'w' if self.my_color == 'w' else 'b'
-            # màu của quân đang di chuyển suy từ board
-            v = self.board[src] if 0 <= src < 32 else 0
-            if v in (1, 2):
-                color = 'w'
-            elif v in (3, 4):
-                color = 'b'
-            for path in legal_moves(list(self.board), color):
-                sids = path_to_sids(path)
-                if sids and sids[0] == src and sids[-1] == dst:
-                    # replay path
-                    moving = self.board[src]
-                    self.board[src] = 0
-                    # xóa quân bị ăn ở các ô trung gian
-                    for a, b in zip(sids, sids[1:]):
-                        if abs(a - b) > 5:  # nhảy qua ô (sid lệch > 5 khi ăn)
-                            mid_r = (a // 4 + b // 4) // 2
-                            # ô bị ăn: trung điểm hình học
-                            from cake_engine import gv_to_rc, rc_to_gv
-                            ra, ca = gv_to_rc(a)
-                            rb, cb = gv_to_rc(b)
-                            mid = rc_to_gv((ra + rb) // 2, (ca + cb) // 2)
-                            self.board[mid] = 0
-                    # phong vua
-                    if moving == 1 and (dst // 4) == 7:
-                        moving = 2
-                    elif moving == 3 and (dst // 4) == 0:
-                        moving = 4
-                    self.board[dst] = moving
-                    return
+            from cake_engine import gv_to_rc, rc_to_gv
+            if not (0 <= src < 32 and 0 <= dst < 32):
+                return
+            moving = self.board[src]
+            if moving == 0:
+                log(f"[move] cảnh báo: ô {src} trống trước MOVE {src}->{dst} — board lệch, resync bằng GET_TABLE_DATA_EX")
+                try:
+                    self.fetch_table()
+                except Exception:
+                    pass
+                return
+            rs, cs = gv_to_rc(src)
+            rd, cd = gv_to_rc(dst)
+            self.board[src] = 0
+            # Nước ăn: nhảy 2 hàng -> xóa quân ở ô trung điểm
+            if abs(rd - rs) == 2:
+                mid = rc_to_gv((rs + rd) // 2, (cs + cd) // 2)
+                self.board[mid] = 0
+            # Phong vua
+            if moving == 1 and rd == 7:
+                moving = 2
+            elif moving == 3 and rd == 0:
+                moving = 4
+            self.board[dst] = moving
         except Exception as e:
             log(f"[move] apply lỗi: {e}")
 
