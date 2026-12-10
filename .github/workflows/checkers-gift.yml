@@ -1,0 +1,90 @@
+name: checkers-gift-fleet
+on:
+  workflow_dispatch:
+    inputs:
+      slots:
+        description: "Số nick guest game8 song song (tạo bàn 1000 xu)"
+        default: "3"
+      hours:
+        description: "Số giờ chạy"
+        default: "0.5"
+      bet:
+        description: "betAmtId checkers (4 = 1000 xu)"
+        default: "4"
+      idle_delay:
+        description: "Giây chờ trước surrender"
+        default: "3"
+concurrency: checkers-gift
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: run fleet (host javjp607 + guests game8)
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER || 'javjp607' }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS || 'nhat123456' }}
+          SLOTS: ${{ github.event.inputs.slots }}
+          BET: ${{ github.event.inputs.bet }}
+          IDLE_DELAY: ${{ github.event.inputs.idle_delay }}
+        run: |
+          set -e
+          hours=${{ github.event.inputs.hours }}
+          case "$BET" in
+            0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=1000;;
+          esac
+          echo "checkers gift fleet: bet=$BET ($ENT xu), slots=$SLOTS, idle_delay=${IDLE_DELAY}s"
+          echo "host: $GAMEVH_USER (nhận xu) | guests: game8 bridge (tạo bàn + surrender)"
+          # Host: javjp607 chờ nhận xu từ các bàn guest tạo (join-log)
+          nohup python3 -u bot/checkers_bot.py --bet "$BET" --join-log /tmp/checkers_gift.log > /tmp/checkers_host.log 2>&1 &
+          sleep 8
+          # Guests: mỗi slot 1 nick game8, tạo bàn + surrender sau idle_delay
+          python3 - <<'PY'
+          import os, subprocess, sys, time
+          slots = int(os.environ.get("SLOTS", "3"))
+          bet = os.environ.get("BET", "4")
+          idle = os.environ.get("IDLE_DELAY", "3")
+          hours = float(os.environ.get("HOURS", "0.5"))
+          procs = []
+          for slot in range(slots):
+              env = dict(os.environ, SLOT=str(slot), GIFT_BET=bet, IDLE_DELAY=idle,
+                         GIFT_RUNTIME="300", PYTHONUNBUFFERED="1",
+                         GIFT_STAGGER=str(slot * 6))
+              env.pop("GAMEVH_USER", None)
+              env.pop("GAMEVH_PASS", None)
+              fd = open(f"/tmp/checkers_gift_{slot}.log", "w")
+              p = subprocess.Popen([sys.executable, "-u", "bot/checkers_gift_loop.py"],
+                                   cwd=".", env=env, stdout=fd, stderr=subprocess.STDOUT)
+              procs.append((slot, p, fd))
+              print(f"slot {slot} pid={p.pid}", flush=True)
+              time.sleep(1)
+          deadline = time.time() + hours * 3600
+          while time.time() < deadline:
+              if all(p.poll() is not None for _, p, _ in procs):
+                  break
+              time.sleep(10)
+          for slot, p, fd in procs:
+              if p.poll() is None:
+                  p.terminate()
+          for slot, p, fd in procs:
+              try:
+                  p.wait(15)
+              except Exception:
+                  p.kill()
+              fd.close()
+          print("FLEET DONE", flush=True)
+          PY
+          echo "--- host log tail ---"; tail -20 /tmp/checkers_host.log || true
+          echo "--- guest logs ---"
+          for f in /tmp/checkers_gift_*.log; do echo "== $f"; tail -5 "$f" || true; done
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkers-gift-logs
+          path: /tmp/checkers_*.log
+          if-no-files-found: warn

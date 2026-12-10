@@ -161,6 +161,10 @@ class CheckersBot:
         self.pending = {}
         self.lock = threading.Lock()
         self.owner_name = None
+        self.idle = False          # True: đầu hàng ngay khi START_MATCH (không dùng engine)
+        self.surrendered = False
+        self.join_log = None       # file log chủ bàn để bám bàn mới nhất (host mode)
+        self.idle_delay = 3.0      # giây chờ trước khi surrender/nhận
 
     # ----- HTTP login -----
     def http_login(self):
@@ -298,8 +302,21 @@ class CheckersBot:
             turn = r.byte()
             self.board = decode_board(data, hc, vc)
             self.playing = True
+            self.surrendered = False
             log(f"[match] START hc={hc} vc={vc} turnByte={turn} mySlot={self.my_slot} myColor={self.my_color}")
             self.turn_event.set()
+            if self.idle:
+                # gift mode: chờ idle_delay rồi đầu hàng ngay (không đợi tới lượt)
+                def _surrender():
+                    time.sleep(self.idle_delay)
+                    if self.playing and not self.surrendered:
+                        self.surrendered = True
+                        try:
+                            self.ws.send(out_msg("SURRENDER"))
+                            log("[surrender] đã gửi đầu hàng (idle mode)")
+                        except Exception as e:
+                            log(f"[surrender] gửi lỗi: {e}")
+                threading.Thread(target=_surrender, daemon=True).start()
         elif cmd == "SET_TURN":
             slot_id = r.byte()
             turn_timeout = r.short()
@@ -330,8 +347,7 @@ class CheckersBot:
             self.games_played += 1
             self.playing = False
             self.turn_event.set()
-            if self.recreate_after_game:
-                self.game_end_event.set()
+            self.game_end_event.set()
             log(f"[gameover] {result!r}")
         elif cmd == "BALANCE_CHANGED":
             sid = r.byte()
@@ -508,6 +524,9 @@ class CheckersBot:
                 return
             if not self.playing:
                 continue
+            if self.idle:
+                # Đã đầu hàng ở START_MATCH handler; chờ GAMEOVER
+                continue
             if self.my_slot < 0 or self.turn_slot != self.my_slot:
                 continue
             # Tới lượt mình
@@ -563,6 +582,45 @@ class CheckersBot:
                   + write_byte(1), timeout=10)
         log("[ws] LOGIN OK")
         self.enter_zone()
+        if self.join_log:
+            # Host mode: bám bàn mới nhất từ log guest, vào nhận xu
+            import re as _re
+            while not self.stop_flag:
+                try:
+                    txt = open(self.join_log, errors="ignore").read()
+                except OSError:
+                    txt = ""
+                ids = _re.findall(r"tạo bàn id=(\d+)", txt)
+                if not ids:
+                    time.sleep(2)
+                    continue
+                self.join_id = ids[-1]
+                log(f"[gift-host] vào bàn id={self.join_id} (từ {self.join_log})")
+                self.game_end_event.clear()
+                try:
+                    self.join_table()
+                    self.sit()
+                    self.fetch_table()
+                    # chờ GAMEOVER (guest surrender) tối đa 120s
+                    self.game_end_event.wait(timeout=120)
+                    log(f"[gift-host] ván xong balance={self.balance}")
+                except Exception as e:
+                    log(f"[gift-host] lỗi vào bàn {self.join_id}: {e}")
+                try:
+                    self.ws.close()
+                except Exception:
+                    pass
+                time.sleep(3)
+                # reconnect cho bàn tiếp theo
+                self.ws_connect()
+                self.pending = {}
+                self.rx_thread = threading.Thread(target=self.rx_loop, daemon=True)
+                self.rx_thread.start()
+                self.send("LOGIN", write_ascii(self.nick) + write_int(self.token)
+                          + write_ascii("5.0.2") + write_ascii("") + write_ascii(self.game_id)
+                          + write_byte(1), timeout=10)
+                self.enter_zone()
+            return
         if self.join_id:
             self.join_table()
         else:
@@ -620,6 +678,12 @@ def main():
     ap.add_argument("--time", type=int, default=2000, help="ms tối đa mỗi nước")
     ap.add_argument("--cake", default=None, help="đường dẫn binary cake (mặc định cake-engine/cake)")
     ap.add_argument("--owner-name", default="", help="tên chủ bàn phải khớp trước khi ngồi")
+    ap.add_argument("--idle", action="store_true",
+                    help="không dùng engine: đầu hàng ngay khi START_MATCH (gift mode)")
+    ap.add_argument("--join-log", default=None,
+                    help="host mode: bám bàn mới nhất từ log guest (vd /tmp/checkers_gift.log)")
+    ap.add_argument("--idle-delay", type=float, default=3.0,
+                    help="giây chờ trước khi surrender ở idle mode")
     a = ap.parse_args()
 
     user = a.user or os.environ.get("GAMEVH_USER", "javjp607")
@@ -640,6 +704,9 @@ def main():
     bot = CheckersBot(user, pwd, a.bet, session_file=a.session,
                       join_id=a.join, engine=engine, room_id=a.room)
     bot.recreate_after_game = a.recreate
+    bot.idle = a.idle
+    bot.idle_delay = a.idle_delay
+    bot.join_log = a.join_log
     if a.owner_name:
         bot.owner_name = a.owner_name
 
