@@ -406,7 +406,8 @@ class CheckersBot:
     # ----- Vào bàn -----
     def enter_zone(self):
         st, r, msg = self.send("ENTER_PLACE",
-                               write_ascii("Lobby.checkers") + write_string("") + write_byte(0))
+                               write_ascii("Lobby.checkers") + write_string("") + write_byte(0),
+                               timeout=15)
         log("[place] Lobby.checkers OK")
         st, r, msg = self.send("LIST_ZONE_ROOM")
         rooms = []
@@ -521,7 +522,7 @@ class CheckersBot:
     def join_table(self):
         st, r, msg = self.send("ENTER_CHILD_PLACE",
                                write_ascii(self.join_id) + write_string("") + write_byte(0),
-                               timeout=8)
+                               timeout=15)
         if r is None:
             raise RuntimeError(f"join bàn {self.join_id} lỗi: {msg}")
         self.table_id = self.join_id

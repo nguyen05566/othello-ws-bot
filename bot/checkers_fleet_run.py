@@ -124,7 +124,9 @@ def main():
                 "--bet", str(a.bet), "--idle-delay", str(a.idle_delay),
                 "--join-log", str(host_log),
                 "--min-entrance", str(a.threshold)]
-    main_proc = subprocess.Popen(main_cmd, cwd=str(ROOT), env=env_main,
+    # Dùng flock để chỉ 1 phiên javjp607 join bàn lớn tại 1 thời điểm (tránh xung đột session)
+    flock_cmd = ["flock", "-w", "300", "/tmp/javjp607_main.lock"] + main_cmd
+    main_proc = subprocess.Popen(flock_cmd, cwd=str(ROOT), env=env_main,
                                  stdout=open(main_log, "w"), stderr=subprocess.STDOUT)
     log(tag, f"main {a.main_user} pid={main_proc.pid} (chi vao ban >= {a.threshold})")
 
