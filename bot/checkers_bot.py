@@ -586,6 +586,7 @@ class CheckersBot:
             # Host mode: bám bàn mới nhất từ log guest, vào nhận xu
             import re as _re
             import glob as _glob
+            _dbg_t = time.time()
             while not self.stop_flag:
                 txt = ""
                 # join_log có thể là 1 file hoặc pattern glob (vd /tmp/checkers_gift_*.log)
@@ -597,6 +598,9 @@ class CheckersBot:
                         pass
                 ids = _re.findall(r"tạo bàn id=(\d+)", txt)
                 if not ids:
+                    if time.time() - _dbg_t > 15:
+                        log(f"[gift-host] chờ bàn... files={paths} txtlen={len(txt)}")
+                        _dbg_t = time.time()
                     time.sleep(2)
                     continue
                 self.join_id = ids[-1]
