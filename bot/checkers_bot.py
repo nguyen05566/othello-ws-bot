@@ -608,6 +608,9 @@ class CheckersBot:
                 self.game_end_event.clear()
                 try:
                     self.join_table()
+                    # Host chờ idle_delay giây rồi mới ngồi (set ready) — như yêu cầu
+                    log(f"[gift-host] chờ {self.idle_delay}s rồi ngồi...")
+                    time.sleep(self.idle_delay)
                     self.sit()
                     self.fetch_table()
                     # chờ GAMEOVER (guest surrender) tối đa 120s

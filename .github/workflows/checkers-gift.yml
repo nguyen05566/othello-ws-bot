@@ -40,7 +40,7 @@ jobs:
           echo "checkers gift fleet: bet=$BET ($ENT xu), slots=$SLOTS, idle_delay=${IDLE_DELAY}s"
           echo "host: $GAMEVH_USER (nhận xu) | guests: game8 bridge (tạo bàn + surrender)"
           # Host: javjp607 chờ nhận xu từ các bàn guest tạo (join-log)
-          nohup python3 -u bot/checkers_bot.py --bet "$BET" --join-log '/tmp/checkers_gift_*.log' > /tmp/checkers_host.log 2>&1 &
+          nohup python3 -u bot/checkers_bot.py --bet "$BET" --idle-delay "$IDLE_DELAY" --join-log '/tmp/checkers_gift_*.log' > /tmp/checkers_host.log 2>&1 &
           sleep 8
           # Guests: mỗi slot 1 nick game8, tạo bàn + surrender sau idle_delay
           python3 - <<'PY'
