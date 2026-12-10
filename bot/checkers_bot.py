@@ -433,49 +433,54 @@ class CheckersBot:
         st, r, msg = self.send("GET_TABLE_DATA_EX", write_ascii(""))
         if r is None:
             raise RuntimeError(f"GET_TABLE_DATA_EX lỗi: {msg}")
-        states = r.byte()
-        for _ in range(states):
-            r.byte(); r.ascii(); r.byte()
-            cmds = r.byte()
-            for _ in range(cmds):
-                r.byte(); r.ascii(); r.string(); r.byte(); r.byte()
-        r.byte()
-        my_slot = r.byte()
-        playing = r.byte() == 1
-        count = r.byte()
+        # Parse an toàn: lỗi ở bất kỳ đoạn nào cũng không crash bot.
+        # Frame checkers có thể có thêm field so với othello (vd 19 bytes cuối).
         players = []
-        for _ in range(count):
-            sid = r.byte(); pid = r.long(); name = r.string()
-            r.short(); r.ascii(); r.byte()
-            chip = r.long(); r.long(); r.long(); r.byte()
-            owner = r.byte() == 1
-            if sid == my_slot:
-                self.balance = chip
-            players.append((sid, pid, name, chip, owner))
-        cur_turn = r.byte()
-        r.short(); r.short(); r.byte()
-        mp = r.byte()
-        for _ in range(mp):
-            r.byte(); r.int()
-        hc = r.byte(); vc = r.byte(); dl = r.short()
-        data = r.raw(dl)
-        turn = r.byte()
-        r.byte(); r.byte()
-        n_args = r.byte()
         args = {}
-        for _ in range(n_args):
-            args[r.ascii()] = r.string()
+        my_slot = self.my_slot
+        playing = self.playing
+        try:
+            states = r.byte()
+            for _ in range(states):
+                r.byte(); r.ascii(); r.byte()
+                cmds = r.byte()
+                for _ in range(cmds):
+                    r.byte(); r.ascii(); r.string(); r.byte(); r.byte()
+            r.byte()  # beginStateId
+            my_slot = r.byte()
+            playing = r.byte() == 1
+            count = r.byte()
+            for _ in range(count):
+                sid = r.byte(); pid = r.long(); name = r.string()
+                r.short(); r.ascii(); r.byte()
+                chip = r.long(); r.long(); r.long(); r.byte()
+                owner = r.byte() == 1
+                if sid == my_slot:
+                    self.balance = chip
+                players.append((sid, pid, name, chip, owner))
+            r.byte(); r.short(); r.short(); r.byte()
+            mp = r.byte()
+            for _ in range(mp):
+                r.byte(); r.int()
+            hc = r.byte(); vc = r.byte(); dl = r.short()
+            data = r.raw(dl)
+            r.byte(); r.byte(); r.byte()
+            n_args = r.byte()
+            for _ in range(n_args):
+                args[r.ascii()] = r.string()
+            if dl > 0:
+                self.board = decode_board(data, hc, vc)
+        except Exception as e:
+            log(f"[table] parse GET_TABLE_DATA_EX lỗi ({e}) tại off={r.off} — dùng dữ liệu đã có, hex={r.buf[r.off:r.off+60].hex()}")
         self.players = players
-        self.my_slot = my_slot
-        # slot 0 = trắng (white), slot 1 = đen — giống othello
-        self.my_color = 'w' if my_slot == 0 else 'b'
+        if my_slot is not None and my_slot >= 0:
+            self.my_slot = my_slot
+            self.my_color = 'w' if my_slot == 0 else 'b'
         self.playing = playing
-        if dl > 0:
-            self.board = decode_board(data, hc, vc)
-        log(f"[table] mySlot={my_slot} color={self.my_color} playing={playing} args={args}")
+        log(f"[table] mySlot={self.my_slot} color={self.my_color} playing={playing} args={args}")
         for sid, pid, name, chip, owner in players:
             log(f"[table] slot={sid} {name!r} chip={chip} owner={owner}")
-        if self.owner_name and self.join_id:
+        if self.owner_name and self.join_id and players:
             import unicodedata
             def norm(x):
                 return unicodedata.normalize("NFC", (x or "").strip())
