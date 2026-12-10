@@ -39,7 +39,9 @@ jobs:
             0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=500;;
           esac
           echo "checkers bot: bet=$BET ($ENT xu), tài khoản=$GAMEVH_USER, depth=$DEPTH"
-          timeout $((hours*3600)) python3 -u bot/checkers_bot.py --bet "$BET" --depth "$DEPTH" --cake bot/cake-engine/cake 2>&1 | tee /tmp/checkers.log || true
+          SECS=$(awk "BEGIN {print int($hours * 3600)}")
+          echo "runtime: ${SECS}s"
+          timeout ${SECS} python3 -u bot/checkers_bot.py --bet "$BET" --depth "$DEPTH" --cake bot/cake-engine/cake 2>&1 | tee /tmp/checkers.log || true
           echo "--- log tail ---"; tail -30 /tmp/checkers.log || true
       - name: Upload logs
         if: always()
