@@ -587,6 +587,7 @@ class CheckersBot:
             import re as _re
             import glob as _glob
             _dbg_t = time.time()
+            _seen_tables = set()
             while not self.stop_flag:
                 txt = ""
                 # join_log có thể là 1 file hoặc pattern glob (vd /tmp/checkers_gift_*.log)
@@ -603,7 +604,13 @@ class CheckersBot:
                         _dbg_t = time.time()
                     time.sleep(2)
                     continue
-                self.join_id = ids[-1]
+                # Bỏ qua các bàn đã xử lý (tránh vào lại bàn cũ đã kết thúc)
+                _fresh = [x for x in ids if x not in _seen_tables]
+                if not _fresh:
+                    time.sleep(2)
+                    continue
+                self.join_id = _fresh[-1]
+                _seen_tables.add(self.join_id)
                 log(f"[gift-host] vào bàn id={self.join_id} (từ {self.join_log})")
                 self.game_end_event.clear()
                 try:
