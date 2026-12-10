@@ -141,6 +141,7 @@ int initcake(char str[1024])
 
 
 
+	char buf[4096];
 	returnvalue = getcwd(buf, sizeof(buf));
 	//returnvalue = getcwd(buf, sizeof(buf)); 
 	
@@ -476,17 +477,17 @@ int bookgen(OLDPOSITION *q, int color, int *numberofmoves, int values[MAXMOVES],
 			si.start = clock(); 
 		
 		sprintf(valuestring, "value=%i", value);
-		searchinfotostring(str, d*FRAC, (t-si.start)/CLK_TCK, valuestring, pvstring, &si);
+		searchinfotostring(str, d*FRAC, (t-si.start)/CLOCKS_PER_SEC, valuestring, pvstring, &si);
 		printf("\n%s",str);	
 		// iterative deepening loop break conditions: depend on search mode, 'how':
 		//	how=0: time mode
 		if(d>1)
 			{
-			if( si.searchmode == TIME_BASED && ((clock() - si.start)/CLK_TCK>(si.maxtime/2)) ) 
+			if( si.searchmode == TIME_BASED && ((clock() - si.start)/CLOCKS_PER_SEC>(si.maxtime/2)) ) 
 				break;
 			
 			// early break in case of many zeros and enough search depth
-			if( si.searchmode == TIME_BASED && ((clock()- si.start)/CLK_TCK>(si.maxtime/8)) && (zeroevals>4) && (d>22)) 
+			if( si.searchmode == TIME_BASED && ((clock()- si.start)/CLOCKS_PER_SEC>(si.maxtime/8)) && (zeroevals>4) && (d>22)) 
 				{
 				printf("\n* early break");
 				break;
@@ -548,7 +549,7 @@ int bookmtdf(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int firstgues
 				return g;
 			}
 		
-		time = ( (clock()- si->start)/CLK_TCK);
+		time = ( (clock()- si->start)/CLOCKS_PER_SEC);
 		getpv(si, p, Lstr2);
 
 		sprintf(si->out,"depth %i/%i/%.1f  time %.2fs  %s  nodes %lli  %ikN/s  %s", 
@@ -666,7 +667,7 @@ int analyze(POSITION *p, int color, int how, int depth, double searchtime, int *
 		//	how=0: time mode;
 		if(d>1)
 			{
-			if( si.searchmode == TIME_BASED && ((clock()- si.start)/CLK_TCK>(si.maxtime/2)) ) 
+			if( si.searchmode == TIME_BASED && ((clock()- si.start)/CLOCKS_PER_SEC>(si.maxtime/2)) ) 
 				break;
 			if( si.searchmode == DEPTH_BASED && d>=depth)
 				break;
@@ -1098,16 +1099,16 @@ int cake_getmove(SEARCHINFO *si, POSITION *p, int how,double maximaltime,
 			if(d>0)
 				{
 #ifdef TIMEOPTIMIZED
-				if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLK_TCK > (si->maxtime * 0.57)))
+				if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLOCKS_PER_SEC > (si->maxtime * 0.57)))
 					break;
 				// don't allow going two 1-ply steps.
 				if (si->searchmode == TIME_BASED && ((d % 2) == 0))
 					break; 
-				if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLK_TCK > (si->maxtime *0.38)))
+				if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLOCKS_PER_SEC > (si->maxtime *0.38)))
 					d--;
 #else
-				//if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLK_TCK > (si->maxtime / 2)))
-				if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLK_TCK > (si->maxtime * 0.4)))
+				//if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLOCKS_PER_SEC > (si->maxtime / 2)))
+				if (si->searchmode == TIME_BASED && ((clock() - si->start) / CLOCKS_PER_SEC > (si->maxtime * 0.4)))
 					break;
 #endif
 				if( si->searchmode == DEPTH_BASED && d>=depthtosearch)
@@ -1367,7 +1368,7 @@ int mtdf(SEARCHINFO *si, POSITION *p, MOVE movelist[MAXMOVES], int firstguess,in
 			// TODO: if fastupdate I should set best here if si->play is not set!
 			}
 		
-		time = ( (clock() - si->start)/CLK_TCK);
+		time = ( (clock() - si->start)/CLOCKS_PER_SEC);
 		getpv(si, p, Lstr2);
 
 #ifdef TO_MTD
@@ -2276,7 +2277,7 @@ int negamax(SEARCHINFO *si, POSITION *p, int d, int alpha, uint32_t *protokiller
 	// time check: abort search if we exceed the time given by aborttime
 #ifdef CHECKTIME
 	if( (si->negamax & 0xFFFF)==0 && si->searchmode == TIME_BASED)
-		if( (clock()- si->start)/CLK_TCK > (si->aborttime)) 
+		if( (clock()- si->start)/CLOCKS_PER_SEC > (si->aborttime)) 
 			*(si->play)=1;
 #endif
 	si->negamax++;
@@ -3301,7 +3302,7 @@ void hashstore(SEARCHINFO *si, POSITION *p, int value, int alpha, int depth, MOV
 			hashtable[index].depth =(uint16_t) (depth);
 			hashtable[index].best = bestindex;
 			hashtable[index].color = (p->color>>1);
-			hashtable[index].value =( sint16)value;
+			hashtable[index].value =( int16_t)value;
 			// determine valuetype 
 			if(value > alpha) 
 				hashtable[index].valuetype = LOWER;
@@ -3642,7 +3643,7 @@ int perft(SEARCHINFO *si, POSITION *p, int depth)
 		si->start = clock(); 
 		perftrec(si, p, i);
 		t = clock(); 
-		t = (t-si->start)/CLK_TCK; 
+		t = (t-si->start)/CLOCKS_PER_SEC; 
 		sprintf(str, "depth %i positions %lli  time %f   %.1f kN/s", i, si->negamax, t, si->negamax/(t*1000));
 		//logtofile(str);
 		}
