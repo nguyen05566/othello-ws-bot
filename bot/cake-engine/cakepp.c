@@ -23,7 +23,6 @@
 #include <string.h> // memset() 
 #include <time.h>
 #include <assert.h>
-#include <windows.h>
 //#include <pgobootrun.h>
 
 // cake-specific includes - structs defines structures, consts defines constants,

@@ -12,7 +12,6 @@ int LSB(uint32_t x);
 #include <stdint.h>
 #include <unistd.h>
 #include <limits.h>
-#include <intrin.h>
 
 #ifdef _MSC_VER
 static inline int bitcount_u32(uint32_t x) { return (int)__popcnt((unsigned int)x); }

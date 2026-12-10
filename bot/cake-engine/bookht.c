@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h> /* malloc() */
 #include <string.h> /* memset() */
-#include <windows.h>
 
 /* structs.h defines the data structures for cake++ */
 #include "structs.h"
