@@ -29,15 +29,16 @@ def log(m):
     print(f"[{time.strftime('%H:%M:%S')}] [slot{SLOT}] {m}", flush=True)
 
 
-def one_nick(n):
+def one_nick(n, keep_session=False):
     profile = BASE / "profile"
     session = BASE / "session.json"
-    shutil.rmtree(profile, ignore_errors=True)
-    try:
-        session.unlink()
-    except FileNotFoundError:
-        pass
-    log(f"=== nick #{n}: bridge game8 mới, tạo bàn checkers bet={BET} (1000 xu), idle {IDLE_DELAY}s ===")
+    if not keep_session:
+        shutil.rmtree(profile, ignore_errors=True)
+        try:
+            session.unlink()
+        except FileNotFoundError:
+            pass
+    log(f"=== nick #{n}: {'dùng lại session cũ' if keep_session else 'bridge game8 mới'}, tạo bàn checkers bet={BET} (1000 xu), idle {IDLE_DELAY}s ===")
     cmd = [
         sys.executable, "-u", "run_checkers_gift8.py",
         "--profile", str(profile),
@@ -65,13 +66,21 @@ def main():
     if stagger:
         time.sleep(stagger)
     n = 0
-    log(f"checkers gift slot {SLOT} bet={BET} idle_delay={IDLE_DELAY}s")
+    keep = False
+    log(f"checkers gift slot {SLOT} bet={BET} idle_delay={IDLE_DELAY}s (tái sử dụng nick tới khi hết xu)")
     while True:
         n += 1
         try:
-            one_nick(n)
+            rc = one_nick(n, keep_session=keep)
+            # Runner exit 0 = hết runtime nhưng nick còn xu (hoặc ván cuối vừa xong)
+            # -> giữ session cho vòng sau, tiết kiệm bridge 30s.
+            # Exit != 0 (hết xu / session hỏng) -> xóa, bridge nick mới.
+            keep = (rc == 0)
+            if keep:
+                log("giữ session (còn xu) — vòng sau dùng lại nick")
         except Exception as e:
             log(f"vòng lỗi: {type(e).__name__}: {e}")
+            keep = False
         time.sleep(random.uniform(1, 3))
 
 

@@ -44,6 +44,9 @@ def main():
                       session_file=str(R.SESSION_FILE), engine=None)
     bot.idle = True
     bot.idle_delay = a.idle_delay
+    # Tái sử dụng nick: sau mỗi ván tự tạo bàn mới trên cùng session
+    # tới khi hết xu (CREATE_RULE lỗi) hoặc hết runtime.
+    bot.recreate_after_game = True
 
     import signal as _signal
 
