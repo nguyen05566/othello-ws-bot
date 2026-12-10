@@ -124,7 +124,9 @@ def storage_host(host_id, a, host_user, host_pass):
             # Log bàn lớn vào host.log (main bám theo file này) — chạy nền, ghi cùng file
             with open(host_log, "a") as bf:
                 bf.write(f"[bigtable] host{host_id} tạo bàn lớn bet={bet} amount={LADDER[bet]}\n")
-            rc = run(big_cmd, ROOT, env=env)
+                bf.flush()
+                rc = subprocess.run(big_cmd, cwd=str(ROOT), env=env,
+                                    stdout=bf, stderr=subprocess.STDOUT).returncode
             log(tag, f"bàn lớn xong exit={rc} (main nhận ~{LADDER[bet] * 96 // 100} xu)")
             balance = 0
         if host_proc.poll() is not None:

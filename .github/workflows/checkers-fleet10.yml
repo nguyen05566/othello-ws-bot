@@ -66,5 +66,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: checkers-fleet10-logs
-          path: /tmp/checkers_fleet10/
+          path: /tmp/checkers_fleet10/host*/host.log
+                /tmp/checkers_fleet10/host*/guest*.log
+                /tmp/fleet10.log
           if-no-files-found: warn
