@@ -1,0 +1,79 @@
+name: checkers-fleet20
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Số job song song (tối đa 20 free tier)"
+        default: "20"
+      slots:
+        description: "Số guest mỗi job"
+        default: "3"
+      hours:
+        description: "Số giờ chạy mỗi job"
+        default: "5"
+      bet:
+        description: "betAmtId guest (4 = 1000 xu)"
+        default: "4"
+      threshold:
+        description: "Ngưỡng host trữ tạo bàn lớn (25000 = bet 8)"
+        default: "25000"
+      idle_delay:
+        description: "Giây chờ trước surrender/sit"
+        default: "3"
+concurrency: checkers-fleet20-${{ github.run_id }}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - name: run job (guests -> host trữ -> javjp607)
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER || 'javjp607' }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS || 'nhat123456' }}
+          JOB_ID: ${{ matrix.job }}
+          SLOTS: ${{ github.event.inputs.slots }}
+          BET: ${{ github.event.inputs.bet }}
+          THRESHOLD: ${{ github.event.inputs.threshold }}
+          IDLE_DELAY: ${{ github.event.inputs.idle_delay }}
+          FLEET_BASE: /tmp/checkers_fleet_run
+        run: |
+          set -e
+          hours=${{ github.event.inputs.hours }}
+          JOBS_TOTAL=${{ github.event.inputs.jobs }}
+          if [ "$JOB_ID" -ge "$JOBS_TOTAL" ]; then echo "job $JOB_ID không cần (tổng $JOBS_TOTAL) — bỏ qua"; exit 0; fi
+          case "$BET" in
+            0) ENT=50;; 1) ENT=100;; 2) ENT=250;; 3) ENT=500;; 4) ENT=1000;; 5) ENT=2500;; *) ENT=1000;;
+          esac
+          echo "job $JOB_ID: slots=$SLOTS bet=$BET ($ENT xu) threshold=$THRESHOLD idle=${IDLE_DELAY}s"
+          echo "main nhận bàn lớn: $GAMEVH_USER"
+          SECS=$(awk "BEGIN {print int($hours * 3600)}")
+          echo "runtime: ${SECS}s"
+          mkdir -p "$FLEET_BASE/job$JOB_ID"
+          timeout -k 10 ${SECS} python3 -u bot/checkers_fleet_run.py \
+            --job-id "$JOB_ID" --slots "$SLOTS" --bet "$BET" \
+            --threshold "$THRESHOLD" --idle-delay "$IDLE_DELAY" \
+            --main-user "$GAMEVH_USER" --main-pass "$GAMEVH_PASS" \
+            --base "$FLEET_BASE" 2>&1 | tee "/tmp/checkers_fleet_run/job$JOB_ID/run.log" || true
+          echo "--- job $JOB_ID progress ---"
+          cat "$FLEET_BASE/job$JOB_ID/progress.log" 2>/dev/null || echo "(chưa có progress)"
+          echo "--- host log tail ---"
+          grep -E "tạo bàn|gameover|balance|NGƯỠNG" "$FLEET_BASE/job$JOB_ID/host.log" 2>/dev/null | tail -6 || true
+          echo "--- main log tail ---"
+          grep -E "gameover|balance|vào bàn" "$FLEET_BASE/job$JOB_ID/main.log" 2>/dev/null | tail -6 || true
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkers-fleet20-job-${{ matrix.job }}
+          path: |
+            /tmp/checkers_fleet_run/job${{ matrix.job }}/*.log
+          if-no-files-found: warn
