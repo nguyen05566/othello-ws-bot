@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -O2 -std=c99 -Wno-unused-variable -Wno-unused-but-set-variable -w
 LDFLAGS = -lm
 
-SRCS = boolean.c cake_book.c cake_eval_parametrized.c cake_misc.c cakepp.c dblookup.c initcake.c move_gen.c pattern.c bookht.c cake_driver.c
+SRCS = boolean.c cake_book.c cake_eval_parametrized.c cake_misc.c cakepp.c dblookup.c initcake.c move_gen.c pattern.c bookht.c cake_driver.c app_instance.c
 OBJS = $(SRCS:.c=.o)
 
 cake: $(OBJS)
