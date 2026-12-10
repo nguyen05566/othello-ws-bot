@@ -41,7 +41,7 @@ jobs:
           echo "checkers bot: bet=$BET ($ENT xu), tài khoản=$GAMEVH_USER, depth=$DEPTH"
           SECS=$(awk "BEGIN {print int($hours * 3600)}")
           echo "runtime: ${SECS}s"
-          timeout ${SECS} python3 -u bot/checkers_bot.py --bet "$BET" --depth "$DEPTH" --cake bot/cake-engine/cake 2>&1 | tee /tmp/checkers.log || true
+          timeout -k 10 ${SECS} python3 -u bot/checkers_bot.py --bet "$BET" --depth "$DEPTH" --cake bot/cake-engine/cake 2>&1 | tee /tmp/checkers.log || true
           echo "--- log tail ---"; tail -30 /tmp/checkers.log || true
       - name: Upload logs
         if: always()

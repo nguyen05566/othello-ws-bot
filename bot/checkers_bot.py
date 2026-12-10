@@ -464,10 +464,8 @@ class CheckersBot:
                 r.byte(); r.int()
             hc = r.byte(); vc = r.byte(); dl = r.short()
             data = r.raw(dl)
-            r.byte(); r.byte(); r.byte()
-            n_args = r.byte()
-            for _ in range(n_args):
-                args[r.ascii()] = r.string()
+            # Bỏ qua phần còn lại (turn/autoStart/currency/args + 19 bytes cuối):
+            # frame thực tế có thể khác mẫu vài bytes ở đoạn này, bot không cần args.
             if dl > 0:
                 self.board = decode_board(data, hc, vc)
         except Exception as e:
@@ -659,6 +657,10 @@ def main():
         os._exit(0)
     signal.signal(signal.SIGTERM, _sig)
     signal.signal(signal.SIGINT, _sig)
+    try:
+        signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    except Exception:
+        pass
     bot.run()
 
 
