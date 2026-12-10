@@ -142,8 +142,8 @@ int initcake(char str[1024])
 
 
 	char buf[4096];
-	returnvalue = getcwd(buf, sizeof(buf));
-	//returnvalue = getcwd(buf, sizeof(buf)); 
+	returnvalue = (getcwd(buf, sizeof(buf)) != NULL) ? 1 : 0;
+	//returnvalue = (getcwd(buf, sizeof(buf)) != NULL) ? 1 : 0; 
 	
 	//clearlogfile();
 	fp = getlogfile(1);
