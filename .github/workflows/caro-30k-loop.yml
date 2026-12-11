@@ -42,7 +42,13 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          python -m playwright install --with-deps chromium
+          # apt repo của runner đôi khi trả 403 → thử lại, fallback không cài deps hệ thống
+          for i in 1 2 3; do
+            python -m playwright install --with-deps chromium && exit 0
+            echo "playwright install lỗi, thử lại ($i/3) ..."
+            sleep 20
+          done
+          python -m playwright install chromium
 
       - name: Run self loop (job ${{ matrix.job }})
         env:
