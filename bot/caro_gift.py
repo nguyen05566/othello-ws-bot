@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """caro_gift.py — một nick, bàn caro: CREATE_RULE bet -> SET_READY ->
-có người vào, START_MATCH -> SURRENDER (534) -> het xu (status 17) -> thoát.
+có người vào, START_MATCH -> SURRENDER (534) -> GAMEOVER -> thoát.
 
 Không cần engine (engine=None). Dùng session file từ bridge game8.
-Env/args: --session FILE --bet-id (mặc định 6 = 2000 xu) --runtime giây.
+Env/args: --session FILE --bet-id (mặc định 10 = 40000 xu) --runtime giây.
 """
 import argparse
 import os
@@ -21,14 +21,15 @@ from caro_bot import CaroBot  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--session", required=True)
-    ap.add_argument("--bet-id", type=int, default=6, help="6 = 2000 xu (BET_LADDER)")
+    ap.add_argument("--bet-id", type=int, default=10,
+                    help="betAmtId: 6=2000, 7=4000, 8=10000, 9=20000, 10=40000, 11=100000")
     ap.add_argument("--runtime", type=int, default=3600, help="giây tối đa")
     ap.add_argument("--ethreads", type=int, default=1)
     a = ap.parse_args()
 
     bot = CaroBot(session_file=a.session, bet_id=a.bet_id, engine=None)
     bot.surrender_on_start = True
-    bot.recreate_after_game = False
+    bot.exit_after_gameover = True
 
     def _sig(_s, _f):
         bot.stop_flag = True

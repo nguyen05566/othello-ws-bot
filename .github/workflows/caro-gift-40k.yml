@@ -1,0 +1,71 @@
+name: caro-gift-40k
+
+on:
+  workflow_dispatch:
+    inputs:
+      bet_id:
+        description: "betAmtId caro: 6=2000, 7=4000, 8=10000, 9=20000, 10=40000, 11=100000"
+        required: true
+        default: "10"
+      runtime:
+        description: "Số giây chờ người vào bàn trước khi thoát (60-3600)"
+        required: true
+        default: "900"
+      login_only:
+        description: "Chỉ đăng nhập + in số dư, không tạo bàn (true/false)"
+        required: true
+        default: "false"
+
+concurrency:
+  group: caro-gift-40k
+  cancel-in-progress: false
+
+jobs:
+  gift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check credentials
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS }}
+        run: |
+          if [ -z "$GAMEVH_USER" ] || [ -z "$GAMEVH_PASS" ]; then
+            echo "Thiếu secret GAMEVH_USER hoặc GAMEVH_PASS."
+            echo "Thêm tại Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          echo "Đã có credential cho nick: $GAMEVH_USER"
+
+      - name: Run caro gift bot
+        env:
+          GAMEVH_USER: ${{ secrets.GAMEVH_USER }}
+          GAMEVH_PASS: ${{ secrets.GAMEVH_PASS }}
+          BET_ID: ${{ github.event.inputs.bet_id }}
+          RUNTIME: ${{ github.event.inputs.runtime }}
+          LOGIN_ONLY: ${{ github.event.inputs.login_only }}
+        run: |
+          set -o pipefail
+          args=(--bet-id "$BET_ID" --runtime "$RUNTIME")
+          if [ "$LOGIN_ONLY" = "true" ]; then
+            args+=(--login-only)
+          fi
+          echo "Chạy: bot/caro_gift_login.py ${args[*]}"
+          python3 -u bot/caro_gift_login.py "${args[@]}" 2>&1 | tee /tmp/caro_gift_40k.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: caro-gift-40k-log
+          path: /tmp/caro_gift_40k.log
+          if-no-files-found: ignore
+          retention-days: 3
