@@ -36,7 +36,16 @@ CARO_CMD = {
 }
 REQ_CMDS = {302, 401, 405, 502}
 
-BET_LADDER = [20, 40, 100, 200, 400, 1000, 2000]
+# Server trả danh sách này qua LIST_BET_AMT (413). Các mức cao hơn 2000
+# từng bị thiếu trong bản cũ nên không thể tạo bàn 40k dù tài khoản đủ xu.
+BET_LADDER = [20, 40, 100, 200, 400, 1000, 2000, 4000, 10000, 20000, 40000, 100000]
+
+
+def bet_amount(bet_id):
+    """Số xu của betAmtId, hoặc None nếu id nằm ngoài ladder."""
+    if 0 <= bet_id < len(BET_LADDER):
+        return BET_LADDER[bet_id]
+    return None
 
 
 def log(msg):
@@ -143,6 +152,7 @@ class CaroBot:
         self.broke = False
         self.surrender_on_start = False
         self.surrendered = False
+        self.exit_after_gameover = False
 
     # ---------------- login / WS ----------------
     def http_login(self):
@@ -328,6 +338,13 @@ class CaroBot:
             self.turn_event.clear()
             self.last_activity = time.time()
             log(f"[match] START {w}x{h} games={self.games_played} stones={len(self.history)}")
+            if self.surrender_on_start and not self.surrendered:
+                self.surrendered = True
+                log("[surr] match start — đầu hàng ngay")
+                try:
+                    self.send(534)
+                except Exception as e:
+                    log(f"[surr] lỗi: {e}")
             self.send(433, write_ascii(""), wait=False)
             self.send(434)
             return
@@ -368,6 +385,9 @@ class CaroBot:
             log(f"[gameover] {result} entries={entries} msg={msg!r} balance={self.balance}")
             self.send(433, write_ascii(""), wait=False)
             self.send(434)
+            if self.exit_after_gameover:
+                log("[gift] gameover — thoát")
+                self.stop_flag = True
             return
         if cid == 433:
             self.parse_table(Reader(payload))
@@ -536,10 +556,19 @@ class CaroBot:
         time.sleep(6.0)
 
     def create_table(self, timeout=10):
+        amount = bet_amount(self.bet_id)
+        if amount is None:
+            log(f"[create] betAmtId={self.bet_id} không có trong ladder {BET_LADDER}")
+            return False
+        if self.balance is not None and self.balance < amount:
+            log(f"[create] balance {self.balance} < bet {amount} — không đủ xu")
+            self.broke = True
+            return False
         payload = write_byte(self.bet_id) + write_byte(2)
         payload += write_ascii("formattedName") + write_string("Bàn Caro Việt")
         payload += write_ascii("password") + write_string("")
-        log(f"[create] CREATE_RULE bet={BET_LADDER[self.bet_id]} (id{self.bet_id})")
+        log(f"[create] CREATE_RULE bet={amount} (id{self.bet_id})")
+        self.surrendered = False
         status, _, msg = self.send(405, payload, wait=True, timeout=timeout)
         if status is None:
             log("[create] timeout")
