@@ -11,6 +11,10 @@ on:
         description: "Mức xu nick nhận cần gom (150000)"
         required: true
         default: "150000"
+      bet_cash:
+        description: "betAmtId bàn lớn: 9=30000, 10=60000, 11=150000"
+        required: true
+        default: "11"
       wait_join:
         description: "Giây chờ người khác vào bàn lớn trước khi mở lại bàn"
         required: true
@@ -49,6 +53,7 @@ jobs:
           python3 -u bot/self_loop.py \
             --seconds "${{ github.event.inputs.seconds }}" \
             --target "${{ github.event.inputs.target }}" \
+            --bet-cash "${{ github.event.inputs.bet_cash }}" \
             --wait-join "${{ github.event.inputs.wait_join }}" \
             2>&1 | tee /tmp/self_loop_${{ matrix.job }}.log
 
