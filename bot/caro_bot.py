@@ -149,6 +149,9 @@ class CaroBot:
         self.engine_game_no = -1
         self.last_opp_left = 0.0
         self.waiting_since = 0.0
+        # Sau gameover/không ai vào: chờ bao lâu rồi đóng WS để nối lại.
+        # KHÔNG gửi LEAVE_PLACE (401) — LEAVE làm hỏng place-state, CREATE_RULE sau đó timeout.
+        self.rematch_wait = 300.0
         self.broke = False
         self.surrender_on_start = False
         self.surrendered = False
@@ -627,23 +630,33 @@ class CaroBot:
             created = time.time()
             self.last_gameover = 0.0
             self.waiting_since = 0.0
+            timed_out = False
             while not self.stop_flag and not self.session_over:
                 time.sleep(1)
                 if self.playing:
                     continue
                 now = time.time()
-                if self.waiting_since and now - self.waiting_since > 60:
-                    log("[table] 60s không rematch — rời bàn tạo mới")
+                if self.waiting_since and now - self.waiting_since > self.rematch_wait:
+                    log(f"[table] {int(self.rematch_wait)}s không có người vào — đóng WS nối lại")
+                    timed_out = True
                     break
                 if not self.waiting_since and now - created > 900:
-                    log("[table] 15 phút không ai vào — tạo lại")
+                    log("[table] 15 phút không ai vào — đóng WS nối lại")
+                    timed_out = True
                     break
+            if timed_out:
+                # Đóng WS và để runner nối lại bằng login mới (giống reload trang
+                # của userscript). LEAVE_PLACE làm hỏng place-state.
+                self.table_ok = False
+                self.playing = False
+                self.my_slot = None
+                self.my_symbol = None
+                try:
+                    self.ws.close()
+                except Exception:
+                    pass
+                self.session_over = True
+                break
             if self.stop_flag or self.session_over:
                 break
-            self.table_ok = False
-            self.playing = False
-            self.my_slot = None
-            self.my_symbol = None
-            self.send(401, write_byte(0) + write_byte(0))
-            time.sleep(1)
         log("[bot] dừng")
