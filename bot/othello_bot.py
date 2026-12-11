@@ -307,6 +307,7 @@ class OthelloBot:
         self.join_id = str(join_id) if join_id else None
         self.throw = throw
         self.my_slot = -1
+        self.room_id = None            # None = tự chọn phòng đông nhất; số = room cụ thể
         self.close_after_game = False
         self.idle = False
         self.one_shot = False
@@ -607,8 +608,16 @@ class OthelloBot:
             log(f"[room] id={rid} {name!r} clients={clients} tables={tables}/{max_t}")
         if not rooms:
             raise RuntimeError("không có room nào trong zone")
-        rid, name, clients, tables, max_t = max(
-            rooms, key=lambda x: (x[3] < x[4], x[2]))
+        if getattr(self, "room_id", None) is not None:
+            want = int(self.room_id)
+            found = next((x for x in rooms if x[0] == want), None)
+            if found is None:
+                raise RuntimeError(f"room {want} không tồn tại (có {[x[0] for x in rooms]})")
+            rid, name, clients, tables, max_t = found
+            log(f"[room] chọn room {rid} {name!r} theo cấu hình")
+        else:
+            rid, name, clients, tables, max_t = max(
+                rooms, key=lambda x: (x[3] < x[4], x[2]))
         st, r, msg = self.send("ENTER_CHILD_PLACE",
                                write_ascii(str(rid)) + write_string("") + write_byte(0))
         currency = r.byte()

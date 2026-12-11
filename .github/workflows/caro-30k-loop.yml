@@ -15,6 +15,14 @@ on:
         description: "betAmtId bàn lớn: 9=30000, 10=60000, 11=150000"
         required: true
         default: "11"
+      jobs:
+        description: "Danh sách job dạng JSON, vd [1,2,3] hoặc [1,...,20]"
+        required: true
+        default: "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]"
+      room:
+        description: "room othello: 0=Casoria, 1=Iceland, 2=Hawaii, 7=Bremen (trống = tự chọn)"
+        required: false
+        default: ""
       wait_join:
         description: "Giây chờ người khác vào bàn lớn trước khi mở lại bàn"
         required: true
@@ -31,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+        job: ${{ fromJSON(github.event.inputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,14 +61,22 @@ jobs:
       - name: Run self loop (job ${{ matrix.job }})
         env:
           SELF_LOOP_DIR: /tmp/self_loop_${{ matrix.job }}
+          SECONDS_ARG: ${{ github.event.inputs.seconds }}
+          TARGET_ARG: ${{ github.event.inputs.target }}
+          BET_CASH_ARG: ${{ github.event.inputs.bet_cash }}
+          WAIT_JOIN_ARG: ${{ github.event.inputs.wait_join }}
+          ROOM: ${{ github.event.inputs.room }}
         run: |
           set -o pipefail
           mkdir -p "$SELF_LOOP_DIR"
+          extra=()
+          if [ -n "$ROOM" ]; then extra+=(--room "$ROOM"); fi
           python3 -u bot/self_loop.py \
-            --seconds "${{ github.event.inputs.seconds }}" \
-            --target "${{ github.event.inputs.target }}" \
-            --bet-cash "${{ github.event.inputs.bet_cash }}" \
-            --wait-join "${{ github.event.inputs.wait_join }}" \
+            --seconds "$SECONDS_ARG" \
+            --target "$TARGET_ARG" \
+            --bet-cash "$BET_CASH_ARG" \
+            --wait-join "$WAIT_JOIN_ARG" \
+            "${extra[@]}" \
             2>&1 | tee /tmp/self_loop_${{ matrix.job }}.log
 
       - name: Upload log

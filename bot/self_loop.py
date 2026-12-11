@@ -52,9 +52,10 @@ def save_sess(path, sess):
     Path(path).write_text(json.dumps(sess, indent=1))
 
 
-def start_host(sess_path, bet_id):
+def start_host(sess_path, bet_id, room_id=None):
     bot = OthelloBot(user=None, password=None, bet_amt_id=bet_id,
                      edax_path=None, session_file=str(sess_path))
+    bot.room_id = room_id
     bot.engine = GreedyEngine()
     threading.Thread(target=bot.run, daemon=True).start()
     if not wait_for(lambda: bot.table_id is not None or bot.session_over, 60):
@@ -76,11 +77,12 @@ def stop_host(bot):
         pass
 
 
-def run_sub_round(sub, table_id, bet_id):
+def run_sub_round(sub, table_id, bet_id, room_id=None):
     tmp = RUN_DIR / f"sub_{sub['nick']}.json"
     save_sess(tmp, sub)
     S = OthelloBot(user=None, password=None, bet_amt_id=bet_id,
                    session_file=str(tmp), join_id=table_id, edax_path=None)
+    S.room_id = room_id
     S.idle = True
     S.one_shot = True
     S.close_after_game = True
@@ -112,11 +114,13 @@ def main():
     ap.add_argument("--bet-cash", type=int, default=11)    # 150000
     ap.add_argument("--wait-join", type=int, default=900, help="giây chờ người khác vào bàn lớn")
     ap.add_argument("--max-cycles", type=int, default=99)
+    ap.add_argument("--room", type=int, default=None,
+                    help="room othello cụ thể (0=Casoria, 1=Iceland, 2=Hawaii, 7=Bremen)")
     a = ap.parse_args()
     RUN_DIR.mkdir(parents=True, exist_ok=True)
     deadline = time.time() + a.seconds
     log(f"[loop] bắt đầu {a.seconds}s | target={a.target} grow_bet={a.bet_grow} "
-        f"cash_bet={a.bet_cash}")
+        f"cash_bet={a.bet_cash} room={a.room}")
 
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -134,7 +138,7 @@ def main():
                     continue
                 rec_path = RUN_DIR / f"receiver_{cycle}.json"
                 save_sess(rec_path, rec)
-                host = start_host(rec_path, a.bet_grow)
+                host = start_host(rec_path, a.bet_grow, a.room)
                 if not host:
                     log("[loop] không mở được bàn gom")
                     continue
@@ -146,7 +150,7 @@ def main():
                     if not sub:
                         continue
                     prev = host.balance
-                    run_sub_round(sub, host.table_id, a.bet_grow)
+                    run_sub_round(sub, host.table_id, a.bet_grow, a.room)
                     wait_for(lambda: host.balance != prev, 40)
                     log(f"[loop] nick nhận bal={host.balance}")
                 bal = host.balance or 0
@@ -164,7 +168,7 @@ def main():
                     tries += 1
                     log(f"[loop] đủ {cur} → mở bàn {a.bet_cash} chờ người vào "
                         f"(lần {tries}) ...")
-                    R = start_host(rec_path, a.bet_cash)
+                    R = start_host(rec_path, a.bet_cash, a.room)
                     if not R:
                         log("[loop] không mở được bàn lớn")
                         time.sleep(20)
