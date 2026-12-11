@@ -1,0 +1,62 @@
+name: caro-30k-loop
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Số giây mỗi job chạy"
+        required: true
+        default: "3300"
+      target:
+        description: "Mức xu nick nhận cần gom (30000)"
+        required: true
+        default: "30000"
+      wait_join:
+        description: "Giây chờ người khác vào bàn 30k trước khi bỏ"
+        required: true
+        default: "600"
+
+concurrency:
+  group: caro-30k-loop-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  loop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Run self loop (job ${{ matrix.job }})
+        env:
+          SELF_LOOP_DIR: /tmp/self_loop_${{ matrix.job }}
+        run: |
+          set -o pipefail
+          mkdir -p "$SELF_LOOP_DIR"
+          python3 -u bot/self_loop.py \
+            --seconds "${{ github.event.inputs.seconds }}" \
+            --target "${{ github.event.inputs.target }}" \
+            --wait-join "${{ github.event.inputs.wait_join }}" \
+            2>&1 | tee /tmp/self_loop_${{ matrix.job }}.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-loop-log-job${{ matrix.job }}
+          path: /tmp/self_loop_${{ matrix.job }}.log
+          if-no-files-found: ignore
+          retention-days: 3

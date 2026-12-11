@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""self_loop.py — 1 job tự chạy vòng lặp trên GitHub Actions:
+
+  Lặp lại:
+    1. Tạo nick nhận (guest game8 → gamevh 2000 xu).
+    2. Tạo các nick surrender (guest) bơm nick nhận tới 30.000 xu.
+    3. Nick nhận mở bàn othello 30.000, chờ người khác vào bàn.
+    4. Khi người khác vào → nick nhận SURRENDER (534) → quay lại bước 1.
+
+Không phụ thuộc nick nào khác. Dùng: python3 bot/self_loop.py --seconds 3300
+"""
+import argparse
+import json
+import os
+import signal
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from othello_bot import OthelloBot, log, valid_moves  # noqa: E402
+from game8_bridge import guest_session  # noqa: E402
+from caro_bot import write_byte  # noqa: E402
+
+RUN_DIR = Path(os.environ.get("SELF_LOOP_DIR", "/tmp/self_loop"))
+stop_event = threading.Event()
+
+
+class GreedyEngine:
+    def best_move(self, board, color):
+        mv = valid_moves(board, color)
+        if not mv:
+            return None
+        return max(mv, key=lambda p: len(mv[p]))
+
+
+def wait_for(pred, timeout, step=1.0):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if stop_event.is_set():
+            return False
+        if pred():
+            return True
+        time.sleep(step)
+    return False
+
+
+def save_sess(path, sess):
+    sess["saved_at"] = time.time()
+    Path(path).write_text(json.dumps(sess, indent=1))
+
+
+def start_host(sess_path, bet_id):
+    bot = OthelloBot(user=None, password=None, bet_amt_id=bet_id,
+                     edax_path=None, session_file=str(sess_path))
+    bot.engine = GreedyEngine()
+    threading.Thread(target=bot.run, daemon=True).start()
+    if not wait_for(lambda: bot.table_id is not None or bot.session_over, 60):
+        return None
+    return bot
+
+
+def stop_host(bot):
+    try:
+        if bot.ws and not bot.playing:
+            bot.send("ENTER_PLACE", write_byte(0) + write_byte(0), timeout=4)
+            time.sleep(1)
+    except Exception:
+        pass
+    bot.stop_flag = True
+    try:
+        bot.ws.close()
+    except Exception:
+        pass
+
+
+def run_sub_round(sub, table_id, bet_id):
+    tmp = RUN_DIR / f"sub_{sub['nick']}.json"
+    save_sess(tmp, sub)
+    S = OthelloBot(user=None, password=None, bet_amt_id=bet_id,
+                   session_file=str(tmp), join_id=table_id, edax_path=None)
+    S.idle = True
+    S.one_shot = True
+    S.close_after_game = True
+    threading.Thread(target=S.run, daemon=True).start()
+    if not wait_for(lambda: S.table_id is not None or S.session_over, 90, 0.5):
+        return False
+    time.sleep(1)
+    for _ in range(2):
+        try:
+            S.sit()
+            break
+        except Exception:
+            time.sleep(2)
+    ok = wait_for(lambda: S.games_played > 0 or S.stop_flag or S.session_over, 180)
+    S.stop_flag = True
+    try:
+        S.ws.close()
+    except Exception:
+        pass
+    log(f"[sub] {sub['nick']} games={S.games_played} surrendered={S.surrendered} bal={S.balance}")
+    return ok and S.games_played > 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seconds", type=int, default=3300)
+    ap.add_argument("--target", type=int, default=30000)
+    ap.add_argument("--bet-grow", type=int, default=5)     # 1500
+    ap.add_argument("--bet-cash", type=int, default=9)     # 30000
+    ap.add_argument("--wait-join", type=int, default=600, help="giây chờ người khác vào bàn 30k")
+    ap.add_argument("--max-cycles", type=int, default=99)
+    a = ap.parse_args()
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    deadline = time.time() + a.seconds
+    log(f"[loop] bắt đầu {a.seconds}s | target={a.target} grow_bet={a.bet_grow} "
+        f"cash_bet={a.bet_cash}")
+
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+                  "--disable-extensions", "--mute-audio"])
+        try:
+            cycle = 0
+            while not stop_event.is_set() and time.time() < deadline and cycle < a.max_cycles:
+                cycle += 1
+                log(f"[loop] ===== chu kỳ {cycle} =====")
+                rec = guest_session(browser)
+                if not rec:
+                    continue
+                rec_path = RUN_DIR / f"receiver_{cycle}.json"
+                save_sess(rec_path, rec)
+                host = start_host(rec_path, a.bet_grow)
+                if not host:
+                    log("[loop] không mở được bàn gom")
+                    continue
+                log(f"[loop] nick nhận {rec['nick']} bàn={host.table_id} "
+                    f"bal={host.balance} → bơm {a.target}")
+                while (not stop_event.is_set() and time.time() < deadline
+                       and (host.balance or 0) < a.target and not host.session_over):
+                    sub = guest_session(browser)
+                    if not sub:
+                        continue
+                    prev = host.balance
+                    run_sub_round(sub, host.table_id, a.bet_grow)
+                    wait_for(lambda: host.balance != prev, 40)
+                    log(f"[loop] nick nhận bal={host.balance}")
+                bal = host.balance or 0
+                stop_host(host)
+                if bal < a.target:
+                    log(f"[loop] chưa đủ {a.target} ({bal}) — bỏ nick")
+                    continue
+
+                # nick nhận đủ 30k: mở bàn 30k, chờ người khác vào → surrender
+                log(f"[loop] đủ {bal} → mở bàn {a.bet_cash} chờ người vào ...")
+                R = start_host(rec_path, a.bet_cash)
+                if not R:
+                    log("[loop] không mở được bàn 30k")
+                    continue
+                R.idle = True  # surrender khi ván bắt đầu
+                joined = wait_for(lambda: R.playing or R.games_played > 0,
+                                  a.wait_join, 2.0)
+                if joined:
+                    log("[loop] có người vào bàn → surrender")
+                    wait_for(lambda: R.games_played > 0 or R.stop_flag, 120)
+                else:
+                    log(f"[loop] {a.wait_join}s không ai vào bàn 30k")
+                log(f"[loop] kết thúc bàn 30k: bal={R.balance} games={R.games_played}")
+                stop_host(R)
+        finally:
+            try:
+                browser.close()
+            except Exception:
+                pass
+    log("[loop] hết giờ")
+    return 0
+
+
+def _sig(_s, _f):
+    stop_event.set()
+    time.sleep(2)
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, _sig)
+    signal.signal(signal.SIGINT, _sig)
+    raise SystemExit(main())
