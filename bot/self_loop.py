@@ -106,11 +106,11 @@ def run_sub_round(sub, table_id, bet_id):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seconds", type=int, default=3300)
-    ap.add_argument("--target", type=int, default=30000)
+    ap.add_argument("--seconds", type=int, default=5400)
+    ap.add_argument("--target", type=int, default=150000)
     ap.add_argument("--bet-grow", type=int, default=5)     # 1500
-    ap.add_argument("--bet-cash", type=int, default=9)     # 30000
-    ap.add_argument("--wait-join", type=int, default=600, help="giây chờ người khác vào bàn 30k")
+    ap.add_argument("--bet-cash", type=int, default=11)    # 150000
+    ap.add_argument("--wait-join", type=int, default=900, help="giây chờ người khác vào bàn lớn")
     ap.add_argument("--max-cycles", type=int, default=99)
     a = ap.parse_args()
     RUN_DIR.mkdir(parents=True, exist_ok=True)
@@ -155,22 +155,36 @@ def main():
                     log(f"[loop] chưa đủ {a.target} ({bal}) — bỏ nick")
                     continue
 
-                # nick nhận đủ 30k: mở bàn 30k, chờ người khác vào → surrender
-                log(f"[loop] đủ {bal} → mở bàn {a.bet_cash} chờ người vào ...")
-                R = start_host(rec_path, a.bet_cash)
-                if not R:
-                    log("[loop] không mở được bàn 30k")
-                    continue
-                R.idle = True  # surrender khi ván bắt đầu
-                joined = wait_for(lambda: R.playing or R.games_played > 0,
-                                  a.wait_join, 2.0)
-                if joined:
-                    log("[loop] có người vào bàn → surrender")
-                    wait_for(lambda: R.games_played > 0 or R.stop_flag, 120)
-                else:
-                    log(f"[loop] {a.wait_join}s không ai vào bàn 30k")
-                log(f"[loop] kết thúc bàn 30k: bal={R.balance} games={R.games_played}")
-                stop_host(R)
+                # nick nhận đủ target: mở bàn lớn, chờ người khác vào → surrender.
+                # Không ai vào thì LEAVE sạch rồi mở lại bàn (giữ nguyên nick nhận).
+                cur = bal
+                tries = 0
+                while (cur >= a.target and not stop_event.is_set()
+                       and time.time() < deadline and tries < 20):
+                    tries += 1
+                    log(f"[loop] đủ {cur} → mở bàn {a.bet_cash} chờ người vào "
+                        f"(lần {tries}) ...")
+                    R = start_host(rec_path, a.bet_cash)
+                    if not R:
+                        log("[loop] không mở được bàn lớn")
+                        time.sleep(20)
+                        continue
+                    R.idle = True  # surrender khi ván bắt đầu
+                    joined = wait_for(lambda: R.playing or R.games_played > 0,
+                                      a.wait_join, 2.0)
+                    if joined:
+                        log("[loop] có người vào bàn → surrender")
+                        wait_for(lambda: R.games_played > 0 or R.stop_flag, 120)
+                    else:
+                        log(f"[loop] {a.wait_join}s không ai vào bàn {a.bet_cash}")
+                    log(f"[loop] kết thúc bàn: bal={R.balance} games={R.games_played}")
+                    if R.balance is not None:
+                        cur = R.balance
+                    played = R.games_played
+                    stop_host(R)
+                    if played > 0:
+                        break
+                    time.sleep(10)
         finally:
             try:
                 browser.close()
