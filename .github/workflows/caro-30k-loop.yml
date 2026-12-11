@@ -71,13 +71,20 @@ jobs:
           mkdir -p "$SELF_LOOP_DIR"
           extra=()
           if [ -n "$ROOM" ]; then extra+=(--room "$ROOM"); fi
-          python3 -u bot/self_loop.py \
-            --seconds "$SECONDS_ARG" \
-            --target "$TARGET_ARG" \
-            --bet-cash "$BET_CASH_ARG" \
-            --wait-join "$WAIT_JOIN_ARG" \
-            "${extra[@]}" \
-            2>&1 | tee /tmp/self_loop_${{ matrix.job }}.log
+          # job có thể crash native (segfault) sau nhiều chu kỳ → tự chạy lại
+          # cho tới khi hết thời gian của job.
+          deadline=$(( $(date +%s) + SECONDS_ARG ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            remain=$(( deadline - $(date +%s) ))
+            python3 -u bot/self_loop.py \
+              --seconds "$remain" \
+              --target "$TARGET_ARG" \
+              --bet-cash "$BET_CASH_ARG" \
+              --wait-join "$WAIT_JOIN_ARG" \
+              "${extra[@]}" \
+              2>&1 | tee -a /tmp/self_loop_${{ matrix.job }}.log || echo "self_loop thoát ($?), chạy lại ..."
+            sleep 5
+          done
 
       - name: Upload log
         if: always()
