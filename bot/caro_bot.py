@@ -34,7 +34,7 @@ CARO_CMD = {
     433: "GET_TABLE_DATA_EX", 434: "SET_READY", 502: "PLAY", 529: "MOVE",
     534: "SURRENDER",
 }
-REQ_CMDS = {302, 401, 405, 502}
+REQ_CMDS = {302, 401, 402, 405, 502, 314}
 
 # Server trả danh sách này qua LIST_BET_AMT (413). Các mức cao hơn 2000
 # từng bị thiếu trong bản cũ nên không thể tạo bàn 40k dù tài khoản đủ xu.
@@ -156,6 +156,11 @@ class CaroBot:
         self.surrender_on_start = False
         self.surrendered = False
         self.exit_after_gameover = False
+        # Bàn có mật khẩu / join bàn có sẵn
+        self.table_password = ""     # mật khẩu khi tạo bàn (CREATE_RULE)
+        self.table_id = None         # place_id server trả sau CREATE_RULE
+        self.join_table_id = None    # nếu đặt: không tạo bàn mà JOIN bàn này (402)
+        self.join_wait_timeout = 180  # giây tối đa chờ ván xong sau khi join
 
     # ---------------- login / WS ----------------
     def http_login(self):
@@ -567,12 +572,14 @@ class CaroBot:
             log(f"[create] balance {self.balance} < bet {amount} — không đủ xu")
             self.broke = True
             return False
+        # LƯU Ý: CREATE_RULE với password khác rỗng làm server ĐÓNG WS.
+        # Luôn tạo bàn không mật khẩu; muốn kín bàn thì SET_TABLE_PASSWORD (409) sau.
         payload = write_byte(self.bet_id) + write_byte(2)
         payload += write_ascii("formattedName") + write_string("Bàn Caro Việt")
         payload += write_ascii("password") + write_string("")
         log(f"[create] CREATE_RULE bet={amount} (id{self.bet_id})")
         self.surrendered = False
-        status, _, msg = self.send(405, payload, wait=True, timeout=timeout)
+        status, r, msg = self.send(405, payload, wait=True, timeout=timeout)
         if status is None:
             log("[create] timeout")
             return False
@@ -581,12 +588,64 @@ class CaroBot:
             if status == 17:
                 self.broke = True
             return False
-        log("[create] OK — cho doi thu")
+        try:
+            self.table_id = r.ascii()
+            entrance = r.int()
+            log(f"[create] OK — bàn id={self.table_id} entrance={entrance}")
+        except Exception:
+            self.table_id = None
+            log("[create] OK — cho doi thu (không đọc được place_id)")
+        # CREATE_RULE với password khác rỗng làm server đóng WS — đặt mật khẩu
+        # bằng SET_TABLE_PASSWORD (409) SAU khi tạo; thất bại thì bỏ qua (bàn public).
+        self.pw_ok = False
+        if self.table_password and self.table_id is not None:
+            try:
+                st2, _, m2 = self.send(409, write_string(self.table_password),
+                                       wait=True, timeout=6)
+                self.pw_ok = (st2 == 0)
+                log(f"[pw] SET_TABLE_PASSWORD status={st2} msg={m2!r} → "
+                    f"{'OK' if self.pw_ok else 'thất bại — bàn public'}")
+            except Exception as e:
+                log(f"[pw] 409 lỗi: {type(e).__name__}: {e}")
         self.table_ok = True
         self.send(433, write_ascii(""), wait=False)
         time.sleep(1.0)
         self.send(434)
         return True
+
+    def join_and_wait(self):
+        """Vào bàn có sẵn (place_id), ngồi, ready, chờ ván xong.
+
+        Dùng cho nick phụ: join bàn mật khẩu của main rồi SURRENDER ngay khi
+        START_MATCH (nếu surrender_on_start). Trả về True nếu có GAMEOVER.
+        """
+        self.enter_place()
+        log(f"[join] ENTER_CHILD_PLACE id={self.join_table_id} "
+            f"password={'có' if self.table_password else 'không'}")
+        status, r, msg = self.send(402, write_ascii(str(self.join_table_id))
+                                   + write_string(self.table_password or "")
+                                   + write_byte(0), wait=True, timeout=12)
+        if status is None:
+            log("[join] timeout")
+            return False
+        if status != 0:
+            log(f"[join] lỗi status={status} msg={msg!r}")
+            return False
+        log("[join] vào bàn OK — ngồi chơi (SET_CLIENT_MODE 1)")
+        self.send(314, write_byte(1), wait=True, timeout=8)
+        time.sleep(1.0)
+        self.send(433, write_ascii(""), wait=False)
+        time.sleep(1.5)
+        self.send(434)
+        deadline = time.time() + self.join_wait_timeout
+        while not self.stop_flag and not self.session_over:
+            time.sleep(1)
+            if self.last_gameover and time.time() - self.last_gameover < 3:
+                return True
+            if time.time() > deadline:
+                log("[join] quá thời gian chờ ván — thoát")
+                return False
+        return bool(self.last_gameover)
 
     def run(self):
         if not self.cookie_header:
@@ -614,6 +673,17 @@ class CaroBot:
         threading.Thread(target=_ready_loop, daemon=True).start()
 
         threading.Thread(target=self.play_loop, daemon=True).start()
+        if self.join_table_id:
+            try:
+                self.join_and_wait()
+            finally:
+                self.session_over = True
+                try:
+                    self.ws.close()
+                except Exception:
+                    pass
+            log("[bot] dừng (join mode)")
+            return
         while not self.stop_flag and not self.session_over:
             if self.broke:
                 log("[bot] het xu — dung")
