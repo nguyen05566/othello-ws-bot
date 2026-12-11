@@ -6,15 +6,15 @@ on:
       seconds:
         description: "Số giây mỗi job chạy"
         required: true
-        default: "3300"
+        default: "5400"
       target:
-        description: "Mức xu nick nhận cần gom (30000)"
+        description: "Mức xu nick nhận cần gom (150000)"
         required: true
-        default: "30000"
+        default: "150000"
       wait_join:
-        description: "Giây chờ người khác vào bàn 30k trước khi bỏ"
+        description: "Giây chờ người khác vào bàn lớn trước khi mở lại bàn"
         required: true
-        default: "600"
+        default: "900"
 
 concurrency:
   group: caro-30k-loop-${{ github.run_id }}
@@ -23,11 +23,11 @@ concurrency:
 jobs:
   loop:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        job: [1, 2]
+        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
 
