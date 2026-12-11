@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       seconds:
-        description: "Số giây mỗi job chạy"
+        description: "Số giây mỗi job chạy (20400 = 5h40m, vừa giới hạn 6h của GitHub)"
         required: true
-        default: "5400"
+        default: "20400"
       target:
         description: "Mức xu nick nhận cần gom (150000)"
         required: true
@@ -27,11 +27,11 @@ concurrency:
 jobs:
   loop:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
-        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     steps:
       - uses: actions/checkout@v4
 
