@@ -4,11 +4,11 @@
 
   Lặp lại:
     1. Tạo nick nhận (guest game8 → gamevh 2000 xu).
-    2. Tạo các nick surrender (guest) bơm nick nhận tới 30.000 xu.
-    3. Nick nhận mở bàn othello 30.000, chờ người khác vào bàn.
+    2. Tạo các nick surrender (guest) bơm nick nhận tới mức target.
+    3. Nick nhận mở bàn lớn (vd 60k), chờ người khác vào bàn.
     4. Khi người khác vào → nick nhận SURRENDER (534) → quay lại bước 1.
 
-Không phụ thuộc nick nào khác. Dùng: python3 bot/self_loop.py --seconds 3300
+Không phụ thuộc nick nào khác. Dùng: python3 bot/self_loop.py --seconds 20400
 """
 import argparse
 import json
@@ -26,6 +26,9 @@ from caro_bot import write_byte  # noqa: E402
 
 RUN_DIR = Path(os.environ.get("SELF_LOOP_DIR", "/tmp/self_loop"))
 stop_event = threading.Event()
+
+CHROME_ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+              "--disable-extensions", "--mute-audio"]
 
 
 class GreedyEngine:
@@ -106,94 +109,113 @@ def run_sub_round(sub, table_id, bet_id, room_id=None):
     return ok and S.games_played > 0
 
 
+# ---------------------------------------------------------------- 1 chu kỳ
+def run_cycle(a, cycle, get_guest, deadline):
+    log(f"[loop] ===== chu kỳ {cycle} =====")
+    rec = get_guest()
+    if not rec:
+        return
+    rec_path = RUN_DIR / f"receiver_{cycle}.json"
+    save_sess(rec_path, rec)
+    host = start_host(rec_path, a.bet_grow, a.room)
+    if not host:
+        log("[loop] không mở được bàn gom")
+        return
+    log(f"[loop] nick nhận {rec['nick']} bàn={host.table_id} "
+        f"bal={host.balance} → bơm {a.target}")
+    while (not stop_event.is_set() and time.time() < deadline
+           and (host.balance or 0) < a.target and not host.session_over):
+        sub = get_guest()
+        if not sub:
+            continue
+        prev = host.balance
+        run_sub_round(sub, host.table_id, a.bet_grow, a.room)
+        wait_for(lambda: host.balance != prev, 40)
+        log(f"[loop] nick nhận bal={host.balance}")
+    bal = host.balance or 0
+    stop_host(host)
+    if bal < a.target:
+        log(f"[loop] chưa đủ {a.target} ({bal}) — bỏ nick")
+        return
+
+    # nick nhận đủ target: mở bàn lớn, chờ người khác vào → surrender.
+    # Không ai vào thì LEAVE sạch rồi mở lại bàn (giữ nguyên nick nhận).
+    cur = bal
+    tries = 0
+    while (cur >= a.target and not stop_event.is_set()
+           and time.time() < deadline and tries < 20):
+        tries += 1
+        log(f"[loop] đủ {cur} → mở bàn {a.bet_cash} chờ người vào (lần {tries}) ...")
+        R = start_host(rec_path, a.bet_cash, a.room)
+        if not R:
+            log("[loop] không mở được bàn lớn")
+            time.sleep(20)
+            continue
+        R.idle = True  # surrender khi ván bắt đầu
+        joined = wait_for(lambda: R.playing or R.games_played > 0,
+                          a.wait_join, 2.0)
+        if joined:
+            log("[loop] có người vào bàn → surrender")
+            wait_for(lambda: R.games_played > 0 or R.stop_flag, 120)
+        else:
+            log(f"[loop] {a.wait_join}s không ai vào bàn {a.bet_cash}")
+        log(f"[loop] kết thúc bàn: bal={R.balance} games={R.games_played}")
+        if R.balance is not None:
+            cur = R.balance
+        played = R.games_played
+        stop_host(R)
+        if played > 0:
+            break
+        time.sleep(10)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seconds", type=int, default=5400)
-    ap.add_argument("--target", type=int, default=150000)
+    ap.add_argument("--seconds", type=int, default=20400)
+    ap.add_argument("--target", type=int, default=60000)
     ap.add_argument("--bet-grow", type=int, default=5)     # 1500
-    ap.add_argument("--bet-cash", type=int, default=11)    # 150000
-    ap.add_argument("--wait-join", type=int, default=900, help="giây chờ người khác vào bàn lớn")
-    ap.add_argument("--max-cycles", type=int, default=99)
-    ap.add_argument("--room", type=int, default=None,
-                    help="room othello cụ thể (0=Casoria, 1=Iceland, 2=Hawaii, 7=Bremen)")
+    ap.add_argument("--bet-cash", type=int, default=10)    # 60000
+    ap.add_argument("--wait-join", type=int, default=900,
+                    help="giây chờ người khác vào bàn lớn")
+    ap.add_argument("--max-cycles", type=int, default=999)
+    ap.add_argument("--room", type=int, default=7,
+                    help="room othello: 0=Casoria, 1=Iceland, 2=Hawaii, 7=Bremen")
+    ap.add_argument("--recycle", type=int, default=40,
+                    help="khởi động lại browser sau mỗi N nick guest (chống crash/leak)")
     a = ap.parse_args()
     RUN_DIR.mkdir(parents=True, exist_ok=True)
     deadline = time.time() + a.seconds
     log(f"[loop] bắt đầu {a.seconds}s | target={a.target} grow_bet={a.bet_grow} "
-        f"cash_bet={a.bet_cash} room={a.room}")
+        f"cash_bet={a.bet_cash} room={a.room} recycle={a.recycle}")
 
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
-                  "--disable-extensions", "--mute-audio"])
-        try:
-            cycle = 0
-            while not stop_event.is_set() and time.time() < deadline and cycle < a.max_cycles:
-                cycle += 1
-                log(f"[loop] ===== chu kỳ {cycle} =====")
-                rec = guest_session(browser)
-                if not rec:
-                    continue
-                rec_path = RUN_DIR / f"receiver_{cycle}.json"
-                save_sess(rec_path, rec)
-                host = start_host(rec_path, a.bet_grow, a.room)
-                if not host:
-                    log("[loop] không mở được bàn gom")
-                    continue
-                log(f"[loop] nick nhận {rec['nick']} bàn={host.table_id} "
-                    f"bal={host.balance} → bơm {a.target}")
-                while (not stop_event.is_set() and time.time() < deadline
-                       and (host.balance or 0) < a.target and not host.session_over):
-                    sub = guest_session(browser)
-                    if not sub:
-                        continue
-                    prev = host.balance
-                    run_sub_round(sub, host.table_id, a.bet_grow, a.room)
-                    wait_for(lambda: host.balance != prev, 40)
-                    log(f"[loop] nick nhận bal={host.balance}")
-                bal = host.balance or 0
-                stop_host(host)
-                if bal < a.target:
-                    log(f"[loop] chưa đủ {a.target} ({bal}) — bỏ nick")
-                    continue
+        box = {"browser": p.chromium.launch(headless=True, args=CHROME_ARGS), "n": 0}
 
-                # nick nhận đủ target: mở bàn lớn, chờ người khác vào → surrender.
-                # Không ai vào thì LEAVE sạch rồi mở lại bàn (giữ nguyên nick nhận).
-                cur = bal
-                tries = 0
-                while (cur >= a.target and not stop_event.is_set()
-                       and time.time() < deadline and tries < 20):
-                    tries += 1
-                    log(f"[loop] đủ {cur} → mở bàn {a.bet_cash} chờ người vào "
-                        f"(lần {tries}) ...")
-                    R = start_host(rec_path, a.bet_cash, a.room)
-                    if not R:
-                        log("[loop] không mở được bàn lớn")
-                        time.sleep(20)
-                        continue
-                    R.idle = True  # surrender khi ván bắt đầu
-                    joined = wait_for(lambda: R.playing or R.games_played > 0,
-                                      a.wait_join, 2.0)
-                    if joined:
-                        log("[loop] có người vào bàn → surrender")
-                        wait_for(lambda: R.games_played > 0 or R.stop_flag, 120)
-                    else:
-                        log(f"[loop] {a.wait_join}s không ai vào bàn {a.bet_cash}")
-                    log(f"[loop] kết thúc bàn: bal={R.balance} games={R.games_played}")
-                    if R.balance is not None:
-                        cur = R.balance
-                    played = R.games_played
-                    stop_host(R)
-                    if played > 0:
-                        break
-                    time.sleep(10)
-        finally:
+        def get_guest():
+            if box["n"] >= a.recycle:
+                try:
+                    box["browser"].close()
+                except Exception:
+                    pass
+                box["browser"] = p.chromium.launch(headless=True, args=CHROME_ARGS)
+                box["n"] = 0
+                log(f"[loop] đã khởi động lại browser sau {a.recycle} nick")
+            box["n"] += 1
+            return guest_session(box["browser"])
+
+        cycle = 0
+        while not stop_event.is_set() and time.time() < deadline and cycle < a.max_cycles:
+            cycle += 1
             try:
-                browser.close()
-            except Exception:
-                pass
+                run_cycle(a, cycle, get_guest, deadline)
+            except Exception as e:
+                log(f"[loop] chu kỳ {cycle} lỗi: {type(e).__name__}: {e}")
+                time.sleep(5)
+        try:
+            box["browser"].close()
+        except Exception:
+            pass
     log("[loop] hết giờ")
     return 0
 
