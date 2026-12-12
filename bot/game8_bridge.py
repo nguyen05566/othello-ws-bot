@@ -11,6 +11,7 @@ Kết quả: dict(nick, token, cookies, balance) dùng được cho OthelloBot/C
 """
 import asyncio
 import json
+import random
 import re
 import threading
 import time
@@ -23,6 +24,17 @@ VH_WS = "wss://vh9.me/ws/gameServer"
 VH_BASE = "https://vh9.me"
 UA = ("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36")
+# Xoay fingerprint mỗi context để đỡ bị nhận diện hàng loạt.
+UAS = [
+    UA,
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+]
+VIEWPORTS = [(1280, 900), (1366, 768), (1440, 900), (1536, 864)]
 
 
 def log(msg):
@@ -30,10 +42,12 @@ def log(msg):
 
 
 # ---------------------------------------------------------------- frame JWT
-def capture_frame(browser):
-    """Context sạch → bắt frame 60236. Trả bytes hoặc None."""
+def capture_frame(browser, user_agent=None):
+    """Context sạch (UA/viewport xoay) → bắt frame 60236. Trả bytes hoặc None."""
     holder = {}
-    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, user_agent=UA)
+    ua = user_agent or random.choice(UAS)
+    vw, vh = random.choice(VIEWPORTS)
+    ctx = browser.new_context(viewport={"width": vw, "height": vh}, user_agent=ua)
     try:
         pg = ctx.new_page()
 

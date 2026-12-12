@@ -13,6 +13,7 @@ Không phụ thuộc nick nào khác. Dùng: python3 bot/self_loop.py --seconds 
 import argparse
 import json
 import os
+import random
 import signal
 import sys
 import threading
@@ -192,6 +193,7 @@ def main():
     with sync_playwright() as p:
         box = {"browser": p.chromium.launch(headless=True, args=CHROME_ARGS), "n": 0}
         fails = {"n": 0}
+        pace = {"last": 0.0}
 
         def relaunch():
             try:
@@ -202,22 +204,35 @@ def main():
             box["n"] = 0
 
         def get_guest():
+            # (1) giãn nhịp 2-5s giữa các lần tạo guest
+            if pace["last"]:
+                wait = 2 + random.random() * 3 - (time.time() - pace["last"])
+                if wait > 0:
+                    time.sleep(wait)
             if box["n"] >= a.recycle:
                 relaunch()
                 log(f"[loop] đã khởi động lại browser sau {a.recycle} nick")
             box["n"] += 1
             sess = guest_session(box["browser"])
             if sess is None:
-                # game8 có thể tạm chặn cấp JWT (rate limit IP runner): browser mới
-                # + nghỉ tăng dần thay vì lặp liên tục.
+                # (2) thử lại 2 lần trong browser cũ (nghỉ ngắn) trước khi relaunch.
                 fails["n"] += 1
-                relaunch()
-                delay = min(30 * fails["n"], 180)
-                log(f"[loop] không tạo được guest ({fails['n']} lần liên tiếp) "
-                    f"— browser mới, nghỉ {delay}s")
-                time.sleep(delay)
-            else:
+                for k in range(2):
+                    log(f"[loop] guest lỗi — thử lại trong browser cũ "
+                        f"({k + 1}/2) sau 15s")
+                    time.sleep(15)
+                    sess = guest_session(box["browser"])
+                    if sess is not None:
+                        break
+                if sess is None:
+                    relaunch()
+                    delay = min(30 * fails["n"], 180)
+                    log(f"[loop] không tạo được guest ({fails['n']} lần liên tiếp) "
+                        f"— browser mới, nghỉ {delay}s")
+                    time.sleep(delay)
+            if sess is not None:
                 fails["n"] = 0
+            pace["last"] = time.time()
             return sess
 
         cycle = 0
