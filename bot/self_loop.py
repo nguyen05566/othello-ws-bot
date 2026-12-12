@@ -191,18 +191,34 @@ def main():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         box = {"browser": p.chromium.launch(headless=True, args=CHROME_ARGS), "n": 0}
+        fails = {"n": 0}
+
+        def relaunch():
+            try:
+                box["browser"].close()
+            except Exception:
+                pass
+            box["browser"] = p.chromium.launch(headless=True, args=CHROME_ARGS)
+            box["n"] = 0
 
         def get_guest():
             if box["n"] >= a.recycle:
-                try:
-                    box["browser"].close()
-                except Exception:
-                    pass
-                box["browser"] = p.chromium.launch(headless=True, args=CHROME_ARGS)
-                box["n"] = 0
+                relaunch()
                 log(f"[loop] đã khởi động lại browser sau {a.recycle} nick")
             box["n"] += 1
-            return guest_session(box["browser"])
+            sess = guest_session(box["browser"])
+            if sess is None:
+                # game8 có thể tạm chặn cấp JWT (rate limit IP runner): browser mới
+                # + nghỉ tăng dần thay vì lặp liên tục.
+                fails["n"] += 1
+                relaunch()
+                delay = min(30 * fails["n"], 180)
+                log(f"[loop] không tạo được guest ({fails['n']} lần liên tiếp) "
+                    f"— browser mới, nghỉ {delay}s")
+                time.sleep(delay)
+            else:
+                fails["n"] = 0
+            return sess
 
         cycle = 0
         while not stop_event.is_set() and time.time() < deadline and cycle < a.max_cycles:
