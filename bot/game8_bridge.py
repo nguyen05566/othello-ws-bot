@@ -43,41 +43,50 @@ def log(msg):
 
 # ---------------------------------------------------------------- frame JWT
 def capture_frame(browser, user_agent=None):
-    """Context sạch (UA/viewport xoay) → bắt frame 60236. Trả bytes hoặc None."""
+    """Context sạch (UA/viewport xoay) → bắt frame LOGIN_GAME8_SIGNATURE.
+
+    Frame là lệnh dạng CHUỖI: byte đầu 0xEB (-21) + "LOGIN_GAME8_SIGNATURE" +
+    id + JWT signature + name + photo + locale + provider + ver + cookie +
+    gameId + mode + invitationSender + yanGuestId.
+    WebSocket do IFRAME revision.game8.io tạo → phải hook cả `ctx.on("page")`
+    (bắt page mở sau) và page.on("websocket") của từng page.
+    """
     holder = {}
     ua = user_agent or random.choice(UAS)
     vw, vh = random.choice(VIEWPORTS)
     ctx = browser.new_context(viewport={"width": vw, "height": vh}, user_agent=ua)
-    try:
-        pg = ctx.new_page()
 
+    def hook_page(pg):
         def on_ws(ws):
-            url = ws.url or ""
-            if not any(h in url for h in ("game8.io", "vh9.me", "gamevh")):
-                return
-
             def on_sent(data):
                 try:
                     if (isinstance(data, (bytes, bytearray)) and len(data) > 100
-                            and ((data[0] << 8) | data[1]) == 60236 and "f" not in holder):
+                            and data[0] == 0xEB and "f" not in holder):
                         holder["f"] = bytes(data)
+                        log(f"[guest] đã bắt frame LOGIN_GAME8_SIGNATURE ({len(data)}B)")
                 except Exception:
                     pass
 
             ws.on("framesent", on_sent)
 
         pg.on("websocket", on_ws)
+
+    ctx.on("page", hook_page)
+    try:
+        pg = ctx.new_page()
+        hook_page(pg)
+        # chặn quảng cáo cho nhẹ trang, tránh overlay che nút
+        ctx.route("**/*", lambda route: route.abort() if any(
+            d in route.request.url for d in (
+                "googlesyndication", "doubleclick", "googleads", "adservice",
+                "googletagmanager", "adsystem", "criteo", "pubmatic")) else route.continue_())
         pg.goto(GAME8_URL, wait_until="domcontentloaded", timeout=60000)
-        pg.wait_for_timeout(2500)
-        for name in ("Play now", "Play Now"):
-            try:
-                if pg.get_by_role("button", name=name).count():
-                    pg.get_by_role("button", name=name).first.click(timeout=5000)
-                    break
-            except Exception:
-                pass
+        pg.wait_for_timeout(3000)
+        pg.evaluate("""() => { const b=document.getElementById('g8plugin__splash-button'); if(b) b.click(); }""")
+        pg.wait_for_timeout(800)
+        pg.evaluate("""() => { const bs=[...document.querySelectorAll('button')].filter(x=>/^\\s*Play now\\s*$/i.test(x.textContent||'')); bs.forEach(x=>x.click()); return bs.length; }""")
         t0 = time.time()
-        while time.time() - t0 < 30 and "f" not in holder:
+        while time.time() - t0 < 40 and "f" not in holder:
             pg.wait_for_timeout(400)
         return holder.get("f")
     finally:
