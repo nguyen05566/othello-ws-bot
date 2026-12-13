@@ -589,13 +589,27 @@ class OthelloBot:
 
     # ----- luồng vào bàn -----
     def enter_zone(self):
-        st, r, msg = self.send("ENTER_PLACE",
-                               write_ascii("Lobby.othello") + write_string("") + write_byte(0))
+        # ENTER_PLACE hay bị timeout khi server tải nặng → thử 3 lần, timeout 20s.
+        r = None
+        for attempt in range(3):
+            try:
+                st, r, msg = self.send("ENTER_PLACE",
+                                       write_ascii("Lobby.othello")
+                                       + write_string("") + write_byte(0),
+                                       timeout=20)
+                if r is not None:
+                    break
+            except Exception as e:
+                msg = f"{type(e).__name__}: {e}"
+            log(f"[place] ENTER_PLACE lỗi ({msg}) — thử lại {attempt + 1}/3")
+            time.sleep(4)
+        if r is None:
+            raise RuntimeError(f"ENTER_PLACE lỗi: {msg}")
         currency = r.byte()
         rate = r.short()
         log(f"[place] Lobby.othello currency={currency} rate={rate / 10}")
         # vào room trước khi tạo bàn (CREATE_RULE báo NotInRoom nếu đứng ở zone)
-        st, r, msg = self.send("LIST_ZONE_ROOM")
+        st, r, msg = self.send("LIST_ZONE_ROOM", timeout=20)
         rooms = []
         count = r.byte()
         for _ in range(count):
@@ -619,7 +633,10 @@ class OthelloBot:
             rid, name, clients, tables, max_t = max(
                 rooms, key=lambda x: (x[3] < x[4], x[2]))
         st, r, msg = self.send("ENTER_CHILD_PLACE",
-                               write_ascii(str(rid)) + write_string("") + write_byte(0))
+                               write_ascii(str(rid)) + write_string("") + write_byte(0),
+                               timeout=20)
+        if r is None:
+            raise RuntimeError(f"ENTER_CHILD_PLACE lỗi: {msg}")
         currency = r.byte()
         rate = r.short()
         self.room_id = rid

@@ -136,7 +136,13 @@ def run_cycle(a, cycle, get_guest, deadline):
         if not sub:
             continue
         prev = host.balance
-        run_sub_round(sub, host.table_id, a.bet_grow, a.room)
+        ok = run_sub_round(sub, host.table_id, a.bet_grow, a.room)
+        if not ok:
+            # sub join lỗi (ENTER_PLACE/GET_TABLE timeout) — thử lại CÙNG nick
+            # (vẫn còn 2000 xu, không tốn signup)
+            log(f"[loop] sub {sub['nick']} lỗi — thử lại cùng nick")
+            time.sleep(3)
+            ok = run_sub_round(sub, host.table_id, a.bet_grow, a.room)
         wait_for(lambda: host.balance != prev, 40)
         log(f"[loop] nick nhận bal={host.balance}")
     bal = host.balance or 0
