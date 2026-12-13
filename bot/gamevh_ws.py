@@ -22,6 +22,7 @@ import socket
 import ssl
 import struct
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +45,12 @@ class WS:
         self.path = path
         self.origin = origin
         self.buf = b""
+        # Khoá gửi: rx thread gửi PONG (phản hồi PING server) đồng thời với
+        # main thread gửi lệnh → hai frame có thể ghi đè nhau trên socket,
+        # server coi là frame hỏng và đóng kết nối (SSLEOFError) hoặc bơ lệnh
+        # (ENTER_PLACE timeout). Phải khoá mọi send.
+        self._send_lock = threading.Lock()
+        self.last_rx = time.time()
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -85,17 +92,25 @@ class WS:
         return out
 
     def send(self, payload: bytes, opcode=2):
-        b0 = 0x80 | opcode
-        mask = os.urandom(4)
-        n = len(payload)
-        if n < 126:
-            hdr = struct.pack("!BB", b0, 0x80 | n)
-        elif n < 65536:
-            hdr = struct.pack("!BBH", b0, 0x80 | 126, n)
-        else:
-            hdr = struct.pack("!BBQ", b0, 0x80 | 127, n)
-        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-        self.sock.sendall(hdr + mask + masked)
+        with self._send_lock:
+            b0 = 0x80 | opcode
+            mask = os.urandom(4)
+            n = len(payload)
+            if n < 126:
+                hdr = struct.pack("!BB", b0, 0x80 | n)
+            elif n < 65536:
+                hdr = struct.pack("!BBH", b0, 0x80 | 126, n)
+            else:
+                hdr = struct.pack("!BBQ", b0, 0x80 | 127, n)
+            masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            self.sock.sendall(hdr + mask + masked)
+
+    def close(self):
+        with self._send_lock:
+            try:
+                self.sock.close()
+            except Exception:
+                pass
 
     def recv_frame(self, timeout=15):
         self.sock.settimeout(timeout)
@@ -112,13 +127,8 @@ class WS:
         data = self._recv_exact(ln) if ln else b""
         if mk:
             data = bytes(b ^ mk[i % 4] for i, b in enumerate(data))
+        self.last_rx = time.time()
         return opcode, data
-
-    def close(self):
-        try:
-            self.sock.close()
-        except Exception:
-            pass
 
 
 # ---------- protocol encode/decode ----------
