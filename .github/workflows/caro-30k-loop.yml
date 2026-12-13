@@ -22,7 +22,7 @@ on:
       room:
         description: "room othello: 0=Casoria, 1=Iceland, 2=Hawaii, 7=Bremen"
         required: false
-        default: "7"
+        default: ""
       wait_join:
         description: "Giây chờ người khác vào bàn lớn trước khi mở lại bàn"
         required: true
