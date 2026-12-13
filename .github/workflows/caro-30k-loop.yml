@@ -65,7 +65,10 @@ jobs:
           TARGET_ARG: ${{ github.event.inputs.target }}
           BET_CASH_ARG: ${{ github.event.inputs.bet_cash }}
           WAIT_JOIN_ARG: ${{ github.event.inputs.wait_join }}
-          ROOM: ${{ github.event.inputs.room }}
+          # Chia 40 job đều 4 phòng — 1 phòng full 40/40 bàn là nguyên nhân sub
+          # surrender fail (server trả lời chậm hơn timeout). Casoria/Iceland/
+          # Hawaii thường trống, Bremen ít người.
+          ROOM: ${{ github.event.inputs.room || (matrix.job <= 10 && '0') || (matrix.job <= 20 && '1') || (matrix.job <= 30 && '2') || '7' }}
         run: |
           set -o pipefail
           mkdir -p "$SELF_LOOP_DIR"

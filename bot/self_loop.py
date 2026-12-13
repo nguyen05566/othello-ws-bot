@@ -92,9 +92,15 @@ def run_sub_round(sub, table_id, bet_id, room_id=None):
     S.close_after_game = True
     threading.Thread(target=S.run, daemon=True).start()
     if not wait_for(lambda: S.table_id is not None or S.session_over, 90, 0.5):
+        log(f"[sub] {sub['nick']} không join được bàn {table_id}")
+        S.stop_flag = True
+        try:
+            S.ws.close()
+        except Exception:
+            pass
         return False
     time.sleep(1)
-    for _ in range(2):
+    for _ in range(3):
         try:
             S.sit()
             break

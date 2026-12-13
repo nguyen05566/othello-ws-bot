@@ -639,7 +639,19 @@ class OthelloBot:
         log(f"[table] tạo bàn id={place_id} entrance={entrance}")
 
     def fetch_table(self):
-        st, r, msg = self.send("GET_TABLE_DATA_EX", write_ascii(""))
+        # Phòng đầy (40/40) + nhiều job chạy song song → server hay trả lời chậm.
+        # Timeout 20s và thử 3 lần thay vì 1 lần.
+        msg = None
+        for attempt in range(3):
+            try:
+                st, r, msg = self.send("GET_TABLE_DATA_EX", write_ascii(""),
+                                       timeout=20)
+                if r is not None:
+                    break
+            except Exception as e:
+                msg = f"{type(e).__name__}: {e}"
+            log(f"[table] GET_TABLE_DATA_EX lỗi ({msg}) — thử lại {attempt + 1}/3")
+            time.sleep(5)
         if r is None:
             raise RuntimeError(f"GET_TABLE_DATA_EX lỗi: {msg}")
         # fillStateData
