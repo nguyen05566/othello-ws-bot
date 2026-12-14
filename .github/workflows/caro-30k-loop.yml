@@ -31,6 +31,10 @@ on:
         description: "Số worker (nick nhận) song song trong mỗi job — hybrid parallel, vẫn tính 1 job"
         required: true
         default: "5"
+      bot_script:
+        description: "Script chạy: bot/self_loop.py (othello) hoặc bot/self_loop_weiqi.py (cờ vây)"
+        required: true
+        default: "bot/self_loop.py"
 
 concurrency:
   group: caro-30k-loop-${{ github.run_id }}
@@ -70,6 +74,7 @@ jobs:
           BET_CASH_ARG: ${{ github.event.inputs.bet_cash }}
           WAIT_JOIN_ARG: ${{ github.event.inputs.wait_join }}
           WORKERS_ARG: ${{ github.event.inputs.workers }}
+          BOT_SCRIPT_ARG: ${{ github.event.inputs.bot_script }}
           # Chia job sang các phòng VẮNG người thật (1=Iceland, 2=Hawaii, 7=Bremen).
           # Phòng 0 (Casoria) có người chơi thật (7-11 client) — họ vào bàn mình
           # chiếm chỗ khiến sub surrender fail. Mỗi phòng ~13 bàn / 40 → không bão hoà.
@@ -84,7 +89,7 @@ jobs:
           deadline=$(( $(date +%s) + SECONDS_ARG ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             remain=$(( deadline - $(date +%s) ))
-            python3 -u bot/self_loop.py \
+            python3 -u "$BOT_SCRIPT_ARG" \
               --seconds "$remain" \
               --target "$TARGET_ARG" \
               --bet-cash "$BET_CASH_ARG" \
