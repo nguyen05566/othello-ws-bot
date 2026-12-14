@@ -293,8 +293,11 @@ def main():
             worker_loop(0, a.room)
         else:
             threads = []
+            # Chia phòng bắt đầu từ phòng của job (a.room) để nhiều job dàn đều
+            # 3 phòng vắng (1/2/7), tránh bão hoà 1 phòng (40/40 bàn).
+            base = ROOMS.index(a.room) if a.room in ROOMS else 0
             for wid in range(a.workers):
-                room = ROOMS[wid % len(ROOMS)]
+                room = ROOMS[(base + wid) % len(ROOMS)]
                 t = threading.Thread(target=worker_loop, args=(wid, room), daemon=True)
                 t.start()
                 threads.append(t)
