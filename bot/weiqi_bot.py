@@ -15,6 +15,7 @@ Rake 4%: thắng +1920 trên bàn 2000.
 Bot không cần engine: host ngồi chờ sub vào surrender; sub đầu hàng ngay
 khi START_MATCH. Số dư được cộng dồn từ GAMEOVER (entry của mình).
 """
+import socket
 import struct
 import threading
 import time
@@ -72,6 +73,14 @@ class WeiqiBot:
         while not self.stop_flag:
             try:
                 op, data = self.ws.recv_frame(timeout=20)
+            except (socket.timeout, TimeoutError):
+                # WS im lặng >20s không phải chết: gửi PING giữ kết nối rồi tiếp tục
+                # (bản cũ break ngay ở đây khiến host/sub tự đóng phiên khi chờ lâu).
+                try:
+                    self.ws.send(struct.pack("!BB", 1, 45))   # PING (301)
+                except Exception:
+                    break
+                continue
             except Exception:
                 break
             if op == 8:
