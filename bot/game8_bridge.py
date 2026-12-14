@@ -115,13 +115,16 @@ def _parse_nick(frame):
     return None
 
 
-def bridge_to_web(frame_bytes):
+def bridge_to_web(frame_bytes, proxy=None):
     """JWT game8 → (nick, loginToken) qua vh9.me. WS giữ sống 90s ở thread nền."""
     res = {"nick": None, "token": None}
 
     async def do():
         import websockets
-        async with websockets.connect(VH_WS, max_size=2 ** 23, open_timeout=15) as ws:
+        kw = {"max_size": 2 ** 23, "open_timeout": 15}
+        if proxy:
+            kw["proxy"] = proxy
+        async with websockets.connect(VH_WS, **kw) as ws:
             await ws.send(frame_bytes)
             t0, last_ping = time.time(), 0
             while time.time() - t0 < 8:
@@ -184,25 +187,29 @@ def bridge_to_web(frame_bytes):
 
     threading.Thread(target=_run, daemon=True).start()
     t0 = time.time()
-    while time.time() - t0 < 15 and not res["token"]:
+    while time.time() - t0 < 30 and not res["token"]:
         time.sleep(0.2)
     return res["nick"], res["token"]
 
 
 # ---------------------------------------------------------------- login form
-def token_login(nick, token):
+def token_login(nick, token, proxy=None):
     """token_login.jsp → cookies gamevh (JSESSIONID mirror sang .gamevh.net)."""
-    cj = http.cookiejar.CookieJar()
-    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
-    op.addheaders = [("User-Agent", UA), ("Accept-Language", "vi-VN,vi;q=0.9")]
+    import requests
     url = (f"{VH_BASE}/token_login.jsp?nick=" + urllib.parse.quote(nick)
            + "&token=" + urllib.parse.quote(token) + "&rd=/p/caro")
+    headers = {"User-Agent": UA, "Accept-Language": "vi-VN,vi;q=0.9"}
+    proxies = {"http": proxy, "https": proxy} if proxy else None
+    jar = []
     try:
-        op.open(url, timeout=30).read()
+        s = requests.Session()
+        s.get(url, headers=headers, proxies=proxies, timeout=30)
+        jar = list(s.cookies)
     except Exception as e:
         log(f"[bridge] token_login lỗi: {e}")
+        return []
     cookies = [{"name": c.name, "value": c.value,
-                "domain": c.domain or ".gamevh.net", "path": c.path or "/"} for c in cj]
+                "domain": c.domain or ".gamevh.net", "path": c.path or "/"} for c in jar]
     jsid = next((c for c in cookies if c["name"] == "JSESSIONID"), None)
     if jsid and not any(c["name"] == "JSESSIONID" and "gamevh" in (c["domain"] or "")
                        for c in cookies):
@@ -272,17 +279,98 @@ PROVIDER_CODE = "GAME8_CHESS"
 FRAME_GAME_ID = "chess"
 
 
-def _api_post(path, headers_extra, cookie_header="", body=b""):
+def _api_post(path, headers_extra, cookie_header="", body=b"", proxy=None):
+    import requests
     headers = {"User-Agent": UA, "Origin": "https://game8.io",
                "Referer": GAME8_URL,
                "Accept": "application/json, text/plain, */*",
                "Accept-Language": "en-US,en;q=0.9", **headers_extra}
     if cookie_header:
         headers["Cookie"] = cookie_header
-    req = urllib.request.Request(API_DOMAIN + path, data=body, method="POST",
-                                 headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode())
+    proxies = {"http": proxy, "https": proxy} if proxy else None
+    r = requests.post(API_DOMAIN + path, data=body, headers=headers,
+                      proxies=proxies, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
+# ---------------------------------------------------------- proxy pool (free)
+# Chỉ dùng cho tạo guest ẨN DANH (không cookie/token thật) để phân tán IP,
+# tránh bị game8 giới hạn theo IP. KHÔNG gửi cookie tài khoản thật qua proxy lạ.
+_PROXY_SOURCES = [
+    ("http://", "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt"),
+    ("socks5://", "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt"),
+    ("http://", "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt"),
+    ("socks5://", "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt"),
+]
+_proxy_pool = []            # list[(proxy_url, latency_s)]
+_proxy_pool_at = 0.0
+_proxy_lock = threading.Lock()
+
+
+def _proxy_candidates(n_per_source=40):
+    out, seen = [], set()
+    for scheme, url in _PROXY_SOURCES:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                lines = [l.strip() for l in r.read().decode("utf-8", "replace").splitlines() if l.strip()]
+        except Exception:
+            continue
+        for line in lines[:n_per_source]:
+            px = line if line.startswith(("http://", "socks5://", "socks4://")) else scheme + line
+            if px not in seen:
+                seen.add(px)
+                out.append(px)
+    return out
+
+
+def _check_proxy(px):
+    """Kiểm tra proxy tới được API game8 (GET sdk/game) trong vài giây."""
+    import requests
+    t0 = time.time()
+    try:
+        r = requests.get(f"{API_DOMAIN}/sdk/game/{GAME_KEY}",
+                         headers={"User-Agent": UA, "Origin": "https://game8.io",
+                                  "Referer": GAME8_URL},
+                         proxies={"http": px, "https": px}, timeout=9)
+        if r.status_code == 200:
+            return (px, round(time.time() - t0, 2))
+    except Exception:
+        pass
+    return None
+
+
+def _ensure_pool(min_size=5, ttl=1800):
+    global _proxy_pool_at
+    with _proxy_lock:
+        if len(_proxy_pool) >= min_size and time.time() - _proxy_pool_at < ttl:
+            return list(_proxy_pool)
+        cands = _proxy_candidates(40)[:80]
+        if not cands:
+            return list(_proxy_pool)
+        import concurrent.futures as cf
+        good = []
+        with cf.ThreadPoolExecutor(max_workers=16) as ex:
+            for res in ex.map(_check_proxy, cands):
+                if res:
+                    good.append(res)
+        good.sort(key=lambda x: x[1])
+        if good:
+            _proxy_pool[:] = good
+            _proxy_pool_at = time.time()
+            log(f"[proxy] pool sống: {len(good)}/{len(cands)} (nhanh nhất {good[0][0]} {good[0][1]}s)")
+        return list(_proxy_pool)
+
+
+def _pick_proxy():
+    pool = _ensure_pool()
+    return random.choice(pool)[0] if pool else None
+
+
+def _ban_proxy(px):
+    with _proxy_lock:
+        _proxy_pool[:] = [p for p in _proxy_pool if p[0] != px]
 
 
 def _build_login_frame(pid, jwt, name, photo):
@@ -328,32 +416,50 @@ def http_guest_session(cookie_header=""):
     đã đăng ký) → player của tài khoản thật. Trả dict như guest_session().
     """
     t0 = time.time()
+    # Chỉ route qua proxy miễn phí khi tạo guest ẨN DANH (không cookie thật).
+    # Cả 3 bước login/sign/bridge/token_login dùng CÙNG proxy trong 1 lần thử
+    # (IP thoát nhất quán); lỗi ở bước nào cũng ban proxy đó và thử proxy khác.
+    use_proxy = not cookie_header
+    attempts = 3 if use_proxy else 1
+    last_err = None
+    cookies = None
+    nick = None
+    for attempt in range(attempts + 1):
+        px = _pick_proxy() if (use_proxy and attempt < attempts) else None
+        try:
+            login = _api_post("/auth/player/login",
+                              {"Content-Type": "application/json", "Game-Key": GAME_KEY},
+                              cookie_header, proxy=px)
+            ptoken = (login.get("auth") or {}).get("playerToken")
+            data = login.get("data") or {}
+            if not ptoken:
+                raise RuntimeError(f"login không có playerToken: {str(login)[:140]}")
+            sign = _api_post("/player/sign",
+                             {"Game-Key": GAME_KEY, "Player-Token": ptoken},
+                             cookie_header, proxy=px)
+            jwt = sign.get("data") or ""
+            if not jwt:
+                raise RuntimeError(f"sign thất bại: {str(sign)[:140]}")
+            frame = _build_login_frame(str(data.get("id") or ""), jwt,
+                                       data.get("name") or "", data.get("avatar") or "")
+            nick, ltoken = bridge_to_web(frame, proxy=px)
+            if not ltoken:
+                raise RuntimeError("bridge không có loginToken")
+            cookies = token_login(nick, ltoken, proxy=px)
+            if not any(c["name"] == "JSESSIONID" for c in cookies):
+                raise RuntimeError("không có JSESSIONID")
+            if px:
+                log(f"[guest-http] qua proxy {px}")
+            break
+        except Exception as e:
+            last_err = e
+            cookies = None
+            if px:
+                _ban_proxy(px)
+    if not cookies:
+        log(f"[guest-http] lỗi sau các thử: {last_err}")
+        return None
     try:
-        login = _api_post("/auth/player/login",
-                          {"Content-Type": "application/json", "Game-Key": GAME_KEY},
-                          cookie_header)
-        ptoken = (login.get("auth") or {}).get("playerToken")
-        data = login.get("data") or {}
-        if not ptoken:
-            log(f"[guest-http] login không có playerToken: {str(login)[:160]}")
-            return None
-        sign = _api_post("/player/sign",
-                         {"Game-Key": GAME_KEY, "Player-Token": ptoken},
-                         cookie_header)
-        jwt = sign.get("data") or ""
-        if not jwt:
-            log(f"[guest-http] sign thất bại: {str(sign)[:160]}")
-            return None
-        frame = _build_login_frame(str(data.get("id") or ""), jwt,
-                                   data.get("name") or "", data.get("avatar") or "")
-        nick, ltoken = bridge_to_web(frame)
-        if not ltoken:
-            log("[guest-http] bridge không có loginToken")
-            return None
-        cookies = token_login(nick, ltoken)
-        if not any(c["name"] == "JSESSIONID" for c in cookies):
-            log("[guest-http] không có JSESSIONID")
-            return None
         home = _get("https://gamevh.net/", cookies)
         bal = _parse_balance(home)
         page = _get("https://gamevh.net/play/caro", cookies)
