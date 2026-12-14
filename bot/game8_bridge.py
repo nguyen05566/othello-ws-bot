@@ -13,6 +13,7 @@ import asyncio
 import json
 import random
 import re
+import struct
 import threading
 import time
 import urllib.parse
@@ -261,4 +262,112 @@ def guest_session(browser):
         "saved_at": time.time(),
     }
     log(f"[guest] OK nick={sess['nick']} bal={bal} ({int(time.time() - t0)}s)")
+    return sess
+
+
+# ---------------------------------------------------------------- HTTP thuần
+GAME_KEY = "8cc00e9eb544473aa15e022b37894df5"   # chess-online
+API_DOMAIN = "https://game8.io/api"
+PROVIDER_CODE = "GAME8_CHESS"
+FRAME_GAME_ID = "chess"
+
+
+def _api_post(path, headers_extra, cookie_header="", body=b""):
+    headers = {"User-Agent": UA, "Origin": "https://game8.io",
+               "Referer": GAME8_URL,
+               "Accept": "application/json, text/plain, */*",
+               "Accept-Language": "en-US,en;q=0.9", **headers_extra}
+    if cookie_header:
+        headers["Cookie"] = cookie_header
+    req = urllib.request.Request(API_DOMAIN + path, data=body, method="POST",
+                                 headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode())
+
+
+def _build_login_frame(pid, jwt, name, photo):
+    """Đóng gói LOGIN_GAME8_SIGNATURE đúng format client JS của game8."""
+    msg = bytearray([0xEB]) + b"LOGIN_GAME8_SIGNATURE"
+
+    def wA(s):
+        s = s or ""
+        b = s.encode("latin-1", "replace")
+        msg.append(len(b))
+        msg.extend(b)
+
+    def wL(s):
+        s = s or ""
+        b = s.encode("latin-1", "replace")
+        msg.extend(struct.pack("!I", len(b)))
+        msg.extend(b)
+
+    def wS(s):
+        s = s or ""
+        msg.extend(struct.pack("!H", len(s)))
+        msg.extend(s.encode("utf-16-be"))
+
+    wA(pid)
+    wL(jwt)
+    wS(name)
+    wA(photo)
+    wA("en")
+    wA(PROVIDER_CODE)
+    wA("5.0.1")
+    wA("")
+    wA(FRAME_GAME_ID)
+    msg.append(1)
+    msg.extend(struct.pack("!q", 0))
+    wA("")
+    return bytes(msg)
+
+
+def http_guest_session(cookie_header=""):
+    """Tạo session gamevh thuần HTTP (không browser).
+
+    Không cookie → guest ẩn danh. Có cookie (storage_state của tài khoản
+    đã đăng ký) → player của tài khoản thật. Trả dict như guest_session().
+    """
+    t0 = time.time()
+    try:
+        login = _api_post("/auth/player/login",
+                          {"Content-Type": "application/json", "Game-Key": GAME_KEY},
+                          cookie_header)
+        ptoken = (login.get("auth") or {}).get("playerToken")
+        data = login.get("data") or {}
+        if not ptoken:
+            log(f"[guest-http] login không có playerToken: {str(login)[:160]}")
+            return None
+        sign = _api_post("/player/sign",
+                         {"Game-Key": GAME_KEY, "Player-Token": ptoken},
+                         cookie_header)
+        jwt = sign.get("data") or ""
+        if not jwt:
+            log(f"[guest-http] sign thất bại: {str(sign)[:160]}")
+            return None
+        frame = _build_login_frame(str(data.get("id") or ""), jwt,
+                                   data.get("name") or "", data.get("avatar") or "")
+        nick, ltoken = bridge_to_web(frame)
+        if not ltoken:
+            log("[guest-http] bridge không có loginToken")
+            return None
+        cookies = token_login(nick, ltoken)
+        if not any(c["name"] == "JSESSIONID" for c in cookies):
+            log("[guest-http] không có JSESSIONID")
+            return None
+        home = _get("https://gamevh.net/", cookies)
+        bal = _parse_balance(home)
+        page = _get("https://gamevh.net/play/caro", cookies)
+        m_nick = re.search(r"currentPlayerNickName\s*=\s*'([^']*)'", page)
+        m_tok = re.search(r"var token\s*=\s*(-?\d+)", page)
+    except Exception as e:
+        log(f"[guest-http] lỗi: {type(e).__name__}: {str(e)[:140]}")
+        return None
+    sess = {
+        "nick": m_nick.group(1) if m_nick else nick,
+        "token": int(m_tok.group(1)) if m_tok else None,
+        "balance": bal,
+        "cookies": cookies,
+        "saved_at": time.time(),
+    }
+    log(f"[guest-http] OK nick={sess['nick']} bal={bal} ({int(time.time() - t0)}s)")
     return sess
