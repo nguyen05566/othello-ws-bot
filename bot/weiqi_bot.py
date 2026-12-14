@@ -171,8 +171,16 @@ class WeiqiBot:
             self.games_played += 1
             log(f"[{self.nick}] GAMEOVER entries={entries} balance={self.balance}")
             self.gameover_event.set()
+            # Chuẩn bị ván kế: gửi ready sau 3s (host ngồi chờ sub tiếp theo).
+            self._ready_in(3.0)
             return
-        # 420 SET_TURN và các lệnh khác: bỏ qua
+        if cid == 420:  # SET_TURN: sid=-2 là tín hiệu countdown -> ready ngay
+            sid = rest[0] - 256 if rest and rest[0] > 127 else (rest[0] if rest else 0)
+            if sid == -2:
+                log(f"[{self.nick}] countdown — SET_READY ngay")
+                self._send_ready()
+            return
+        # các lệnh khác: bỏ qua
 
     # ---------------- flow ----------------
     def login(self):
@@ -247,10 +255,26 @@ class WeiqiBot:
         self.table_id = self.join_id
         log(f"[{self.nick}] đã vào bàn {self.table_id}")
 
+    def _send_ready(self):
+        if self.stop_flag or self.ws is None:
+            return
+        try:
+            self.ws.send(struct.pack("!BB", 434 >> 8, 434 & 255))
+            log(f"[{self.nick}] SET_READY đã gửi")
+        except Exception:
+            pass
+
+    def _ready_in(self, delay=3.0):
+        t = threading.Timer(delay, self._send_ready)
+        t.daemon = True
+        t.start()
+
     def sit(self):
         self.send(314, write_byte(1), timeout=10)
-        self.send(434, wait=False)   # SET_READY
-        log(f"[{self.nick}] đã ngồi + ready")
+        # Chờ 3s cho chỗ ngồi ổn định rồi mới SET_READY — gửi ready quá sớm
+        # (ngay khi ngồi) hay bị server bỏ qua, phải chờ vòng countdown sau.
+        self._ready_in(3.0)
+        log(f"[{self.nick}] đã ngồi (ready sau 3s)")
 
     def leave(self):
         try:
