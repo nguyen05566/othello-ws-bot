@@ -27,6 +27,10 @@ on:
         description: "Giây chờ người khác vào bàn lớn trước khi mở lại bàn"
         required: true
         default: "900"
+      workers:
+        description: "Số worker (nick nhận) song song trong mỗi job — hybrid parallel, vẫn tính 1 job"
+        required: true
+        default: "5"
 
 concurrency:
   group: caro-30k-loop-${{ github.run_id }}
@@ -65,6 +69,7 @@ jobs:
           TARGET_ARG: ${{ github.event.inputs.target }}
           BET_CASH_ARG: ${{ github.event.inputs.bet_cash }}
           WAIT_JOIN_ARG: ${{ github.event.inputs.wait_join }}
+          WORKERS_ARG: ${{ github.event.inputs.workers }}
           # Chia job sang các phòng VẮNG người thật (1=Iceland, 2=Hawaii, 7=Bremen).
           # Phòng 0 (Casoria) có người chơi thật (7-11 client) — họ vào bàn mình
           # chiếm chỗ khiến sub surrender fail. Mỗi phòng ~13 bàn / 40 → không bão hoà.
@@ -84,6 +89,7 @@ jobs:
               --target "$TARGET_ARG" \
               --bet-cash "$BET_CASH_ARG" \
               --wait-join "$WAIT_JOIN_ARG" \
+              --workers "$WORKERS_ARG" \
               "${extra[@]}" \
               2>&1 | tee -a /tmp/self_loop_${{ matrix.job }}.log || echo "self_loop thoát ($?), chạy lại ..."
             sleep 5
