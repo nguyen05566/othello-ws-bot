@@ -2,3 +2,4 @@ websockets>=12
 playwright>=1.40
 requests>=2.31
 PySocks>=1.6.8
+python-socks>=2.4.0

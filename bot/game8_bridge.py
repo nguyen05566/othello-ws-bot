@@ -21,7 +21,9 @@ import urllib.request
 import http.cookiejar
 
 GAME8_URL = "https://game8.io/game/chess-online"
-VH_WS = "wss://vh9.me/ws/gameServer"
+# chess.vh9.me là endpoint client game8 thật dùng cho chess-online;
+# vh9.me bị throttling im lặng (không trả CREATE_LOGIN_TOKEN) khi tải cao.
+VH_WS = "wss://chess.vh9.me/ws/gameServer"
 VH_BASE = "https://vh9.me"
 UA = ("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36")
