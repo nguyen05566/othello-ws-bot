@@ -117,14 +117,15 @@ def run_sub_round(sub, table_id, bet_id, room_id=None):
 
 
 # ---------------------------------------------------------------- 1 chu kỳ
-def run_cycle(a, cycle, get_guest, deadline):
-    log(f"[loop] ===== chu kỳ {cycle} =====")
+def run_cycle(a, cycle, get_guest, deadline, room=None, wid=0):
+    room = a.room if room is None else room
+    log(f"[loop w{wid}] ===== chu kỳ {cycle} (room {room}) =====")
     rec = get_guest()
     if not rec:
         return
-    rec_path = RUN_DIR / f"receiver_{cycle}.json"
+    rec_path = RUN_DIR / f"receiver_w{wid}_{cycle}.json"
     save_sess(rec_path, rec)
-    host = start_host(rec_path, a.bet_grow, a.room)
+    host = start_host(rec_path, a.bet_grow, room)
     if not host:
         log("[loop] không mở được bàn gom")
         return
@@ -136,13 +137,13 @@ def run_cycle(a, cycle, get_guest, deadline):
         if not sub:
             continue
         prev = host.balance
-        ok = run_sub_round(sub, host.table_id, a.bet_grow, a.room)
+        ok = run_sub_round(sub, host.table_id, a.bet_grow, room)
         if not ok:
             # sub join lỗi (ENTER_PLACE/GET_TABLE timeout) — thử lại CÙNG nick
             # (vẫn còn 2000 xu, không tốn signup)
             log(f"[loop] sub {sub['nick']} lỗi — thử lại cùng nick")
             time.sleep(3)
-            ok = run_sub_round(sub, host.table_id, a.bet_grow, a.room)
+            ok = run_sub_round(sub, host.table_id, a.bet_grow, room)
         wait_for(lambda: host.balance != prev, 40)
         log(f"[loop] nick nhận bal={host.balance}")
     bal = host.balance or 0
@@ -159,7 +160,7 @@ def run_cycle(a, cycle, get_guest, deadline):
            and time.time() < deadline and tries < 20):
         tries += 1
         log(f"[loop] đủ {cur} → mở bàn {a.bet_cash} chờ người vào (lần {tries}) ...")
-        R = start_host(rec_path, a.bet_cash, a.room)
+        R = start_host(rec_path, a.bet_cash, room)
         if not R:
             log("[loop] không mở được bàn lớn")
             time.sleep(20)
@@ -195,11 +196,13 @@ def main():
                     help="room othello: 0=Casoria, 1=Iceland, 2=Hawaii, 7=Bremen")
     ap.add_argument("--recycle", type=int, default=40,
                     help="khởi động lại browser sau mỗi N nick guest (chống crash/leak)")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="số worker (nick nhận) chạy song song trong 1 job")
     a = ap.parse_args()
     RUN_DIR.mkdir(parents=True, exist_ok=True)
     deadline = time.time() + a.seconds
     log(f"[loop] bắt đầu {a.seconds}s | target={a.target} grow_bet={a.bet_grow} "
-        f"cash_bet={a.bet_cash} room={a.room} recycle={a.recycle}")
+        f"cash_bet={a.bet_cash} room={a.room} workers={a.workers} recycle={a.recycle}")
 
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -208,6 +211,7 @@ def main():
         box = {"browser": None, "n": 0}
         fails = {"n": 0}
         pace = {"last": 0.0}
+        guest_lock = threading.Lock()
 
         def ensure_browser():
             if box["browser"] is None:
@@ -225,17 +229,27 @@ def main():
             box["n"] = 0
 
         def get_guest():
-            # (0) giãn nhịp 2-5s giữa các lần tạo guest
-            if pace["last"]:
-                wait = 2 + random.random() * 3 - (time.time() - pace["last"])
-                if wait > 0:
-                    time.sleep(wait)
-            # (0b) đường HTTP thuần trước — không cần browser
-            sess = http_guest_session()
+            # Giãn nhịp + tạo guest dùng chung toàn job (an toàn đa luồng):
+            # pace 2-5s/lần và HTTP creation được khoá tuần tự để không dồn dập
+            # cùng 1 IP. Browser chỉ là dự phòng khi workers==1 (Playwright
+            # sync API không dùng đa luồng được).
+            sess = None
+            with guest_lock:
+                if pace["last"]:
+                    wait = 2 + random.random() * 3 - (time.time() - pace["last"])
+                    if wait > 0:
+                        time.sleep(wait)
+                sess = http_guest_session()
+                pace["last"] = time.time()
             if sess is not None:
                 fails["n"] = 0
-                pace["last"] = time.time()
                 return sess
+            fails["n"] += 1
+            if a.workers > 1:
+                delay = min(30 * fails["n"], 180)
+                log(f"[loop] guest HTTP lỗi ({fails['n']} lần) — nghỉ {delay}s rồi thử lại")
+                time.sleep(delay)
+                return None
             log("[loop] guest HTTP lỗi — chuyển sang browser")
             ensure_browser()
             if box["n"] >= a.recycle:
@@ -244,8 +258,7 @@ def main():
             box["n"] += 1
             sess = guest_session(box["browser"])
             if sess is None:
-                # (2) thử lại 2 lần trong browser cũ (nghỉ ngắn) trước khi relaunch.
-                fails["n"] += 1
+                # thử lại 2 lần trong browser cũ (nghỉ ngắn) trước khi relaunch.
                 for k in range(2):
                     log(f"[loop] guest lỗi — thử lại trong browser cũ "
                         f"({k + 1}/2) sau 15s")
@@ -264,16 +277,33 @@ def main():
             pace["last"] = time.time()
             return sess
 
-        cycle = 0
-        while not stop_event.is_set() and time.time() < deadline and cycle < a.max_cycles:
-            cycle += 1
-            try:
-                run_cycle(a, cycle, get_guest, deadline)
-            except Exception as e:
-                log(f"[loop] chu kỳ {cycle} lỗi: {type(e).__name__}: {e}")
-                time.sleep(5)
+        ROOMS = [1, 2, 7]
+
+        def worker_loop(wid, room):
+            cyc = 0
+            while not stop_event.is_set() and time.time() < deadline and cyc < a.max_cycles:
+                cyc += 1
+                try:
+                    run_cycle(a, cyc, get_guest, deadline, room, wid)
+                except Exception as e:
+                    log(f"[loop] worker {wid} chu kỳ {cyc} lỗi: {type(e).__name__}: {e}")
+                    time.sleep(5)
+
+        if a.workers <= 1:
+            worker_loop(0, a.room)
+        else:
+            threads = []
+            for wid in range(a.workers):
+                room = ROOMS[wid % len(ROOMS)]
+                t = threading.Thread(target=worker_loop, args=(wid, room), daemon=True)
+                t.start()
+                threads.append(t)
+                log(f"[loop] worker {wid} phòng {room} — bắt đầu")
+            for t in threads:
+                t.join()
         try:
-            box["browser"].close()
+            if box["browser"]:
+                box["browser"].close()
         except Exception:
             pass
     log("[loop] hết giờ")
