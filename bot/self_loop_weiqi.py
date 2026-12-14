@@ -78,10 +78,10 @@ def sub_round(sess, room, place_id):
         bot.enter_room()
         bot.join_table()
         bot.sit()
-        bot.gameover_event.wait(timeout=180)
+        wait_for(lambda: bot.games_played > 0 or bot.session_over, 180)
     except Exception as e:
         log(f"[sub] {sess['nick']} lỗi: {type(e).__name__}: {e}")
-    played = bot.games_played > 0 or bot.surrendered
+    played = bot.games_played > 0
     log(f"[sub] {sess['nick']} games={bot.games_played} surrendered={bot.surrendered} bal={bot.balance}")
     bot.close()
     return played
@@ -108,6 +108,7 @@ def run_cycle(a, cycle, deadline, room, wid):
         return
     log(f"[loop w{wid}] nick nhận {rec['nick']} bàn={place_id} bal={host.balance} -> bơm {a.target}")
 
+    host_stall = 0
     while (not stop_event.is_set() and time.time() < deadline
            and (host.balance or 0) < a.target and not host.session_over):
         sub = get_guest()
@@ -119,7 +120,15 @@ def run_cycle(a, cycle, deadline, room, wid):
             log(f"[loop w{wid}] sub {sub['nick']} lỗi — thử lại cùng nick")
             time.sleep(3)
             ok = sub_round(sub, room, place_id)
-        wait_for(lambda: host.games_played > prev_games, 30)
+        progressed = wait_for(lambda: host.games_played > prev_games, 30)
+        if not progressed:
+            host_stall += 1
+            log(f"[loop w{wid}] host chưa có ván mới (stall {host_stall}/3)")
+            if host_stall >= 3:
+                log(f"[loop w{wid}] host kẹt — đóng chu kỳ, tạo host mới")
+                break
+        else:
+            host_stall = 0
         log(f"[loop w{wid}] nick nhận bal={host.balance}")
 
     bal = host.balance or 0

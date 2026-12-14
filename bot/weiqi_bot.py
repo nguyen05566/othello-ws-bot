@@ -26,7 +26,7 @@ GAME_ID = "weiqi"
 ZONE = "Lobby.weiqi"
 BET_LADDER = [40, 80, 200, 400, 800, 2000, 4000, 8000, 20000, 40000, 80000, 200000]
 ROOMS = {"Honshu": 0, "Busan": 2, "Hangzhou": 3}
-REQ_CMDS = {302, 401, 402, 405, 314}
+REQ_CMDS = {302, 401, 402, 405, 314, 412}
 
 
 def log(msg):
@@ -142,14 +142,20 @@ class WeiqiBot:
 
     # ---------------- handlers ----------------
     def _handle(self, cid, rest):
+        if cid == 431:  # BALANCE_CHANGED: flag=-1 (mình) hoặc = slot của mình
+            if len(rest) >= 9:
+                flag = rest[0] - 256 if rest[0] > 127 else rest[0]
+                val = struct.unpack("!q", rest[1:9])[0]
+                if flag == -1 or flag == self.my_slot:
+                    self.balance = val
+            return
         if cid == 417:  # START_MATCH
             self.playing = True
             self.started_event.set()
+            self.surrendered = False
             log(f"[{self.nick}] START_MATCH")
-            if self.surrender_on_start and not self.surrendered:
-                self.surrendered = True
-                self.send(534, wait=False)
-                log(f"[{self.nick}] SURRENDER đã gửi")
+            if self.surrender_on_start:
+                self._surrender_loop()
             return
         if cid == 418:  # GAMEOVER: count, (sid, grade, amount int64)..., msg
             entries = []
@@ -164,9 +170,8 @@ class WeiqiBot:
                     off += 10
             except Exception:
                 pass
-            mine = next((e for e in entries if e[0] == self.my_slot), None)
-            if mine:
-                self.balance += mine[2]
+            # Số dư lấy tuyệt đối từ BALANCE_CHANGED (431) — không cộng dồn delta
+            # để tránh lệch khi miss/double-count GAMEOVER.
             self.playing = False
             self.games_played += 1
             log(f"[{self.nick}] GAMEOVER entries={entries} balance={self.balance}")
@@ -276,9 +281,23 @@ class WeiqiBot:
         self._ready_in(3.0)
         log(f"[{self.nick}] đã ngồi (ready sau 3s)")
 
+    def _surrender_loop(self):
+        def attempt():
+            for k in range(4):
+                if self.stop_flag or not self.playing:
+                    return
+                try:
+                    self.ws.send(struct.pack("!BB", 534 >> 8, 534 & 255))
+                    self.surrendered = True
+                    log(f"[{self.nick}] SURRENDER đã gửi (lần {k + 1})")
+                except Exception as e:
+                    log(f"[{self.nick}] surrender lỗi: {e}")
+                time.sleep(5)
+        threading.Thread(target=attempt, daemon=True).start()
+
     def leave(self):
         try:
-            self.send(401, b"\x00\x00", wait=False)
+            self.send(401, b"\x00\x00", timeout=4)
         except Exception:
             pass
 
