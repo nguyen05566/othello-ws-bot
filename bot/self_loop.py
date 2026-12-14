@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from othello_bot import OthelloBot, log, valid_moves  # noqa: E402
-from game8_bridge import guest_session  # noqa: E402
+from game8_bridge import guest_session, http_guest_session  # noqa: E402
 from caro_bot import write_byte  # noqa: E402
 
 RUN_DIR = Path(os.environ.get("SELF_LOOP_DIR", "/tmp/self_loop"))
@@ -203,24 +203,41 @@ def main():
 
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        box = {"browser": p.chromium.launch(headless=True, args=CHROME_ARGS), "n": 0}
+        # Browser chỉ khởi động lười khi HTTP thất bại (HTTP là đường chính:
+        # nhanh ~5s, không dính Cloudflare của trang game).
+        box = {"browser": None, "n": 0}
         fails = {"n": 0}
         pace = {"last": 0.0}
 
+        def ensure_browser():
+            if box["browser"] is None:
+                box["browser"] = p.chromium.launch(headless=True, args=CHROME_ARGS)
+                box["n"] = 0
+            return box["browser"]
+
         def relaunch():
             try:
-                box["browser"].close()
+                if box["browser"]:
+                    box["browser"].close()
             except Exception:
                 pass
             box["browser"] = p.chromium.launch(headless=True, args=CHROME_ARGS)
             box["n"] = 0
 
         def get_guest():
-            # (1) giãn nhịp 2-5s giữa các lần tạo guest
+            # (0) giãn nhịp 2-5s giữa các lần tạo guest
             if pace["last"]:
                 wait = 2 + random.random() * 3 - (time.time() - pace["last"])
                 if wait > 0:
                     time.sleep(wait)
+            # (0b) đường HTTP thuần trước — không cần browser
+            sess = http_guest_session()
+            if sess is not None:
+                fails["n"] = 0
+                pace["last"] = time.time()
+                return sess
+            log("[loop] guest HTTP lỗi — chuyển sang browser")
+            ensure_browser()
             if box["n"] >= a.recycle:
                 relaunch()
                 log(f"[loop] đã khởi động lại browser sau {a.recycle} nick")
